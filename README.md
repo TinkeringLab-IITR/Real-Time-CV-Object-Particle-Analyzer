@@ -1,0 +1,15 @@
+# Real-Time CV Object & Particle Size Analyzer
+
+A Computer Vision web app that takes microscope/optical images, detects and separates particles, measures their sizes, and plots live size distribution charts.
+
+## 4-Week Plan
+- **Week 1 — OpenCV Basics:** Count separated particles and measure pixel areas using grayscale, thresholding, and contours.
+- **Week 2 — Overlapping Particles:** Use YOLOv8-seg / Watershed segmentation to separate touching particles and compute diameter, area, and aspect ratio.
+- **Week 3 — Streamlit Dashboard:** Build an interactive web app with image upload, pixel-to-micron calibration, live size distribution (PSD) charts, and CSV export.
+- **Week 4 — Polish & Deploy:** Test on diverse sample images, deploy to Streamlit Cloud, and record a 2-minute demo video.
+
+## Structure
+- `src/` — Python modules (CV pipeline, size calculations, Streamlit app)
+- `data/` — Sample optical/microscope images
+- `notebooks/` — Exploration & segmentation experiments
+- `outputs/` — Segmented overlays, plots, and CSV reports
