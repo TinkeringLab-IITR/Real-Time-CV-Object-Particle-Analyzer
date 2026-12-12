@@ -13,3 +13,13 @@ A Computer Vision web app that takes microscope/optical images, detects and sepa
 - `data/` — Sample optical/microscope images
 - `notebooks/` — Exploration & segmentation experiments
 - `outputs/` — Segmented overlays, plots, and CSV reports
+
+## Setup
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Limitations
+- To be documented as the pipeline is integrated and calibrated.
