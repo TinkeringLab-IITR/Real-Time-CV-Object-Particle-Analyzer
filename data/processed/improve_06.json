@@ -1,0 +1,26 @@
+{
+  "conf": 0.25,
+  "conf_before": 0.25,
+  "val_scores": {
+    "predicted": 188.0,
+    "annotated": 187.0,
+    "matched": 179.0,
+    "precision": 0.9521276595744681,
+    "recall": 0.9572192513368984,
+    "F1": 0.9546666666666667
+  },
+  "calibration": {
+    "kind": "scale",
+    "um_per_px": 0.8024745379932222,
+    "offset_um": 0.0
+  },
+  "calib_val_mae_pct": {
+    "err_scale_%": 2.46,
+    "err_offset_%": 2.65
+  },
+  "misses": {
+    "matched": 179,
+    "below threshold": 7,
+    "poor mask": 1
+  }
+}
