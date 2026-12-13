@@ -14,6 +14,7 @@ export interface Settings {
   showMasks: boolean
   showLabels: boolean
   edgeCorrection: boolean
+  skipUnmoved: boolean
 }
 
 interface Props {
@@ -79,6 +80,7 @@ export function SettingsPanel({ config, s, set, medianPx, nMeasured }: Props) {
           <Toggle label="Adaptive denoise" hint="Blurs only frames noisier than the training images" checked={s.denoise} onChange={(v) => set({ denoise: v })} />
           <Toggle label="Mask overlay" checked={s.showMasks} onChange={(v) => set({ showMasks: v })} />
           <Toggle label="Size labels" checked={s.showLabels} onChange={(v) => set({ showLabels: v })} />
+          <Toggle label="Skip unmoved particles" hint="Video and live view: a particle that has not moved since the previous frame is not counted again" checked={s.skipUnmoved} onChange={(v) => set({ skipUnmoved: v })} />
           <Toggle label="Edge correction" hint="Weights large particles up: they are cut by the frame border more often" checked={s.edgeCorrection} onChange={(v) => set({ edgeCorrection: v })} />
         </div>
 

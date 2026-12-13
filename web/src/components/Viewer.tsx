@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ScanLine } from 'lucide-react'
+import { ImageDown, ScanLine } from 'lucide-react'
 import { gradientCss, sizeColor } from '../lib/colormap'
 import type { FrameResult, Particle } from '../lib/types'
 
@@ -13,10 +13,17 @@ interface Props {
   hovered: number | null
   onHover: (label: number | null) => void
   busy: boolean
+  live: boolean
   placeholder: React.ReactNode
 }
 
-export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, hovered, onHover, busy, placeholder }: Props) {
+/** Length for the scale bar: the largest round value that takes at most ~22% of the image width. */
+function scaleBarUm(umPerPx: number, w: number) {
+  const fit = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter((u) => u / umPerPx <= 0.22 * w)
+  return fit.length ? fit[fit.length - 1] : 10
+}
+
+export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, hovered, onHover, busy, live, placeholder }: Props) {
   const base = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
   const text = useRef<HTMLCanvasElement>(null)
@@ -95,6 +102,24 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
     }
   }, [result, showLabels, umPerPx])
 
+  /** Download the frame with masks and labels as one PNG, at the frame's own resolution. */
+  const save = () => {
+    const b = base.current
+    if (!b) return
+    const out = document.createElement('canvas')
+    out.width = b.width; out.height = b.height
+    const ctx = out.getContext('2d')!
+    for (const c of [b, overlay.current, text.current]) if (c && c.width) ctx.drawImage(c, 0, 0, out.width, out.height)
+    out.toBlob((blob) => {
+      if (!blob) return
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob); a.download = 'particles-frame.png'; a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    }, 'image/png')
+  }
+
+  const barUm = image ? scaleBarUm(umPerPx, image.width) : 0
+
   const onMove = (e: React.MouseEvent) => {
     if (!result || !wrap.current) return
     const r = wrap.current.getBoundingClientRect()
@@ -124,7 +149,8 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
           <div className="absolute inset-0 grid place-items-center">{placeholder}</div>
         )}
         {busy && (
-          <div className="bg-aurora pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-90" />      /* static on purpose: see data-analysing in index.css */
+          /* static on purpose: moving decoration slows the model down, see data-analysing in index.css */
+          <div className="bg-aurora pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-90" />
         )}
         {tip && (
           <div className="pointer-events-none absolute z-10 min-w-44 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl border border-white/10 bg-slate-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
@@ -148,12 +174,29 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
       {['left-3 top-3 border-l border-t rounded-tl-lg', 'right-3 top-3 border-r border-t rounded-tr-lg', 'left-3 bottom-3 border-l border-b rounded-bl-lg', 'right-3 bottom-3 border-r border-b rounded-br-lg'].map((c) => (
         <span key={c} className={`pointer-events-none absolute h-5 w-5 border-teal-200/50 ${c}`} />
       ))}
+      {live && (
+        <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-950/80 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-100">
+          <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />Live
+        </span>
+      )}
+      {image && (
+        <button type="button" onClick={save} title="Save this frame with its masks and labels as a PNG" aria-label="Save annotated frame as PNG"
+          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-slate-950/80 text-slate-200 transition-colors hover:bg-slate-800">
+          <ImageDown className="h-4 w-4" />
+        </button>
+      )}
       {image && showMasks && (
-        <div className="pointer-events-none absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-slate-950/70 px-2.5 py-1.5 font-mono text-[10px] text-slate-400 backdrop-blur">
+        <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-slate-950/80 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
           <ScanLine className="h-3 w-3" />
           <span>0</span>
-          <span className="h-1.5 w-24 rounded-full" style={{ background: gradientCss() }} />
+          <span className="h-1.5 w-20 rounded-full" style={{ background: gradientCss() }} />
           <span>{maxUm} µm</span>
+        </div>
+      )}
+      {image && (
+        <div className="pointer-events-none absolute bottom-4 right-4 flex flex-col items-end gap-1" style={{ width: `${(100 * barUm) / umPerPx / image.width}%` }}>
+          <span className="rounded bg-slate-950/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-100">{barUm >= 1000 ? `${barUm / 1000} mm` : `${barUm} µm`}</span>
+          <span className="h-1 w-full rounded-full bg-white shadow-[0_0_0_1px_rgba(2,6,23,0.8)]" />
         </div>
       )}
     </div>

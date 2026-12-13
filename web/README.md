@@ -8,6 +8,8 @@ Real-time particle segmentation and size analysis that runs entirely in the brow
 - Live number-based particle size distribution with D10 / D50 / D90, mean and SD, for the current frame or the whole session.
 - Edge correction (on by default): each particle is weighted by its chance of fitting inside the frame border, so large particles are not under-counted.
 - CSV export of all measured particles and of the PSD.
+- Scale bar on the frame, and a button that saves the frame with its masks and labels as a PNG.
+- Video and live view: a particle that has not moved since the previous frame is not counted again (switch in Settings).
 - Two models: **Robust** (photometric augmentation, default; for cameras with changing light) and **Lab** (best on evenly lit frames).
 - Scale calibration from beads of known size, confidence threshold, model input size, adaptive denoise.
 - In-browser self-test that compares this device's results with the Python reference implementation.
