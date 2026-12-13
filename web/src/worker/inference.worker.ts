@@ -58,6 +58,10 @@ async function createSession(model: Uint8Array): Promise<ort.InferenceSession> {
   return s
 }
 
+// Inference runs one frame at a time. A second frame may arrive meanwhile: its pre-processing then overlaps
+// with the GPU work of the first, and its inference waits here for its turn.
+let gpuQueue: Promise<unknown> = Promise.resolve()
+
 const loading = new Map<string, Promise<void>>()      // one download + compile per model, however often it is requested
 
 async function load(key: string, url: string) {
@@ -85,22 +89,29 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     const t0 = performance.now()
     const dn = denoise(toGray(new Uint8ClampedArray(msg.rgba), w, h), w, h, p.denoise)
     const { data, geom } = letterbox(dn.gray, w, h, p.longSide)
-    const t1 = performance.now()
-    const out = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, geom.H, geom.W]) })
-    const o0 = out[s.outputNames[0]], o1 = out[s.outputNames[1]]
-    const out0 = (await o0.getData()) as Float32Array
-    const protos = (await o1.getData()) as Float32Array
+    const pre = performance.now() - t0
+    const turn = gpuQueue.then(async () => {
+      post({ type: 'started', id: msg.id })                       // the page now captures the next frame
+      const t1 = performance.now()
+      const out = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', data, [1, 3, geom.H, geom.W]) })
+      const o0 = out[s.outputNames[0]], o1 = out[s.outputNames[1]]
+      const out0 = (await o0.getData()) as Float32Array
+      const protos = (await o1.getData()) as Float32Array
+      return { o0, o1, out0, protos, infer: performance.now() - t1 }
+    })
+    gpuQueue = turn.catch(() => {})
+    const { o0, o1, out0, protos, infer } = await turn
     const t2 = performance.now()
     const N = o0.dims[2], ph = o1.dims[2], pw = o1.dims[3]
     const { labels, scores } = decode(out0, N, protos, ph, pw, geom, w, h, p)
     const particles = measure(labels, scores, w, h, p.edgeMargin, p.minArea)
     o0.dispose(); o1.dispose()
-    const t3 = performance.now()
+    const postMs = performance.now() - t2
     post({
       type: 'result',
       result: {
         id: msg.id, w, h, labels, particles, noise: dn.noise, denoised: dn.applied,
-        timings: { pre: t1 - t0, infer: t2 - t1, post: t3 - t2, total: t3 - t0 },
+        timings: { pre, infer, post: postMs, total: pre + infer + postMs },      // processing time, without waiting for a turn
       },
     }, [labels.buffer])
   } catch (err) {

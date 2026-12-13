@@ -6,7 +6,7 @@ export interface ModelState { status: 'idle' | 'loading' | 'ready' | 'error'; pr
 /** Owns the inference worker: model loading with progress, and frame analysis as promises. */
 export function useAnalyzer(config: AppConfig | null) {
   const worker = useRef<Worker | null>(null)
-  const pending = useRef(new Map<number, { resolve: (r: FrameResult) => void; reject: (e: Error) => void }>())
+  const pending = useRef(new Map<number, { resolve: (r: FrameResult) => void; reject: (e: Error) => void; onStarted?: () => void }>())
   const nextId = useRef(1)
   const requested = useRef(new Map<string, string>())          // model key -> url, re-sent to a new worker
   const [models, setModels] = useState<Record<string, ModelState>>({})
@@ -23,6 +23,8 @@ export function useAnalyzer(config: AppConfig | null) {
       } else if (m.type === 'ready') {
         setBackend(m.backend); setGpuNote(m.gpuNote)
         setModels((s) => ({ ...s, [m.key]: { status: 'ready', progress: 1, loadMs: m.loadMs } }))
+      } else if (m.type === 'started') {
+        pending.current.get(m.id)?.onStarted?.()
       } else if (m.type === 'result') {
         pending.current.get(m.result.id)?.resolve(m.result)
         pending.current.delete(m.result.id)
@@ -49,12 +51,12 @@ export function useAnalyzer(config: AppConfig | null) {
     worker.current.postMessage({ type: 'load', key, url } satisfies ToWorker)
   }, [config])
 
-  /** Analyse one RGBA frame; the pixel buffer is transferred to the worker. */
-  const analyze = useCallback((key: string, img: ImageData, params: FrameParams) => {
+  /** Analyse one RGBA frame; the pixel buffer is transferred to the worker. `onStarted` fires when its inference begins. */
+  const analyze = useCallback((key: string, img: ImageData, params: FrameParams, onStarted?: () => void) => {
     return new Promise<FrameResult>((resolve, reject) => {
       if (!worker.current) return reject(new Error('worker not ready'))
       const id = nextId.current++
-      pending.current.set(id, { resolve, reject })
+      pending.current.set(id, { resolve, reject, onStarted })
       const buf = img.data.buffer as ArrayBuffer
       const msg: ToWorker = { type: 'frame', id, key, rgba: buf, w: img.width, h: img.height, params }
       worker.current.postMessage(msg, [buf])

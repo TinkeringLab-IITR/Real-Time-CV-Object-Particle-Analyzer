@@ -79,6 +79,7 @@ export type ToWorker =
 export type FromWorker =
   | { type: 'progress'; key: string; loaded: number; total: number }
   | { type: 'ready'; key: string; backend: string; gpuNote: string; loadMs: number }
+  | { type: 'started'; id: number }
   | { type: 'result'; result: FrameResult }
   | { type: 'error'; id?: number; message: string }
 
