@@ -1,4 +1,7 @@
-"""Shared helpers for the PolyS particle-size notebooks and the Streamlit app."""
+"""Particle size analysis: shared code of the notebooks and the command-line pipeline.
+
+Run the full pipeline on images:  python -m src.particles IMAGE [IMAGE ...] --out output
+(the web app in web/ is a TypeScript port of the same steps, see notebook 11)."""
 import json
 from pathlib import Path
 
@@ -228,6 +231,7 @@ def measure(labels, min_area=MIN_AREA):
                          circle_diam_px=2 * r,                        # smallest enclosing circle
                          circularity=4 * np.pi * area / per ** 2 if per else 0,
                          aspect_ratio=max(bw, bh) / max(min(bw, bh), 1),
+                         bbox_w=bw, bbox_h=bh,
                          touches_edge=edge_touching(m)))
         masks.append(m > 0)
     return pd.DataFrame(rows), masks
@@ -387,3 +391,143 @@ def mask_scores(pred, gt):
     return dict(iou=tp / max((pred | gt).sum(), 1),
                 precision=tp / max(pred.sum(), 1),
                 recall=tp / max(gt.sum(), 1))
+
+
+# ---------- end-to-end pipeline: image -> particle table -> size distribution ----------
+
+def load_model(which="app"):
+    """Fine-tuned YOLOv8n-seg model and its settings (data/processed/final_model.json).
+
+    which: "app" = trained with photometric augmentation (default), "lab" = benchmark model."""
+    from ultralytics import YOLO
+    cfg = json.loads((PROCESSED / "final_model.json").read_text())
+    m = cfg if which == "app" else cfg["lab_model"]
+    pre = cfg["preprocess"]
+    settings = dict(conf=m["conf"], um_per_px=m["um_per_px"], imgsz=m["imgsz"], denoise=pre["denoise"],
+                    ref=json.loads((PROJECT / pre["reference"]).read_text()))
+    return YOLO(str(PROJECT / m["weights"].replace("\\", "/"))), settings
+
+
+def edge_weight(bbox_w, bbox_h, w, h, margin=EDGE_MARGIN):
+    """Miles-Lantuejoul weight for the border rule (checked in notebook 12).
+
+    Beads near the frame border are not measured, and a large bead is near it more often than a
+    small one. Weight = 1 / (share of frame positions where the bead's bounding box fits)."""
+    fx = w - 2 * margin - 1 - np.asarray(bbox_w, float)
+    fy = h - 2 * margin - 1 - np.asarray(bbox_h, float)
+    return np.where((fx > 0) & (fy > 0), w * h / np.maximum(fx * fy, 1), 1.0)
+
+
+def analyze(img, model, settings, um_per_px=None):
+    """One grayscale frame -> (table of measurable particles, their masks).
+
+    Steps: denoise if the frame is noisy -> segment -> measure each mask -> drop border-cut and
+    tiny objects -> convert to microns -> edge weight. `um_per_px` overrides the PolyS scale."""
+    img = denoise(img, settings["ref"], settings["denoise"])
+    polys, confs = yolo_polys(model, img, conf=settings["conf"], imgsz=settings["imgsz"])
+    scale = um_per_px or settings["um_per_px"]
+    df, masks = polys_to_detections(polys, confs, img.shape, conf=settings["conf"], um_per_px=scale)
+    if len(df):
+        df["area_um2"] = df.area_px * scale ** 2
+        df["weight"] = edge_weight(df.bbox_w, df.bbox_h, img.shape[1], img.shape[0])
+    return df, masks
+
+
+def weighted_quantile(v, w, q):
+    """Quantile of v with weights w; equals numpy's default when all weights are equal."""
+    v, w = np.asarray(v, float), np.asarray(w, float)
+    if len(v) < 2:
+        return float(v[0]) if len(v) else float("nan")
+    o = np.argsort(v)
+    c = np.cumsum(w[o]) - w[o] / 2
+    return float(np.interp(q, (c - c[0]) / (c[-1] - c[0]), v[o]))
+
+
+def size_summary(d, weights=None):
+    """Number-based statistics of equal-area diameters; weights=None means plain counts."""
+    d = np.asarray(d, float)
+    if not len(d):
+        return dict(n=0)
+    w = np.ones(len(d)) if weights is None else np.asarray(weights, float)
+    mean = float(np.average(d, weights=w))
+    sd = float(np.sqrt(np.average((d - mean) ** 2, weights=w) * len(d) / max(len(d) - 1, 1)))
+    d10, d50, d90 = (weighted_quantile(d, w, q) for q in (0.1, 0.5, 0.9))
+    return dict(n=len(d), mean=mean, sd=sd, cv_pct=100 * sd / mean, d10=d10, d50=d50, d90=d90, span=(d90 - d10) / d50)
+
+
+def psd_table(d, weights=None, bin_um=20, max_um=700):
+    """Particle size distribution: measured count, number fraction and cumulative fraction per bin."""
+    d = np.asarray(d, float)
+    w = np.ones(len(d)) if weights is None else np.asarray(weights, float)
+    edges = np.arange(0, max(max_um, d.max() + bin_um if len(d) else 0) + bin_um, bin_um)
+    frac = np.histogram(d, edges, weights=w)[0] / max(w.sum(), 1e-9)
+    return pd.DataFrame(dict(bin_low_um=edges[:-1], bin_high_um=edges[1:], measured_count=np.histogram(d, edges)[0],
+                             number_fraction=frac, cumulative_fraction=np.cumsum(frac)))
+
+
+def plot_psd(psd, summary, ax):
+    """Histogram (bars) and cumulative curve (line) of a psd_table, with D10 / D50 / D90 marked."""
+    ax.bar(psd.bin_low_um, 100 * psd.number_fraction, width=psd.bin_high_um - psd.bin_low_um, align="edge", color="#14b8a6")
+    ax.set_xlabel("equal-area diameter (µm)"); ax.set_ylabel("% of particles")
+    ax2 = ax.twinx()
+    ax2.plot(psd.bin_high_um, 100 * psd.cumulative_fraction, color="#334155"); ax2.set_ylabel("cumulative %"); ax2.set_ylim(0, 105)
+    for k in ("d10", "d50", "d90"):
+        if summary.get("n"):
+            ax.axvline(summary[k], color="#f97316", ls="--", lw=1)
+            ax.text(summary[k], ax.get_ylim()[1], k.upper(), color="#f97316", ha="center", va="bottom", fontsize=8)
+
+
+def draw_overlay(img, df, masks):
+    """Colour image with each measured particle outlined and labelled with its diameter in µm."""
+    vis = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    for r, m in zip(df.itertuples(), masks):
+        c, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(vis, c, -1, (80, 220, 60), 3)
+        cv2.putText(vis, f"{r.eq_diam_um:.0f} um", (int(r.cx) - 50, int(r.cy)), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 5)
+        cv2.putText(vis, f"{r.eq_diam_um:.0f} um", (int(r.cx) - 50, int(r.cy)), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2)
+    return vis
+
+
+def main(argv=None):
+    """Command line: images in -> overlays, particles.csv, psd.csv and psd.png in the output folder."""
+    import argparse
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    ap = argparse.ArgumentParser(description="Measure particles in microscope images and write the size distribution.")
+    ap.add_argument("images", nargs="+", help="image files (PNG / JPG)")
+    ap.add_argument("--out", default="output", help="output folder")
+    ap.add_argument("--model", default="app", choices=["app", "lab"])
+    ap.add_argument("--um-per-px", type=float, help="microns per pixel of your microscope (default: PolyS scale)")
+    ap.add_argument("--no-edge-correction", action="store_true", help="plain counts in the distribution")
+    a = ap.parse_args(argv)
+
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    model, settings = load_model(a.model)
+    tables = []
+    import glob
+    files = [g for f in a.images for g in (sorted(glob.glob(f)) or [f])]      # expand *.png where the shell does not
+    for f in files:
+        img = cv2.imread(f, cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            print(f"skipped (not an image): {f}"); continue
+        df, masks = analyze(img, model, settings, a.um_per_px)
+        cv2.imwrite(str(out / f"{Path(f).stem}_overlay.png"), draw_overlay(img, df, masks))
+        print(f"{Path(f).name}: {len(df)} particles")
+        if len(df):
+            tables.append(df.assign(image=Path(f).name, particle=range(1, len(df) + 1)))
+    if not tables:
+        print("no measurable particles found"); return
+    cols = ["image", "particle", "cx", "cy", "area_px", "area_um2", "eq_diam_um", "aspect_ratio", "circularity", "weight"]
+    allp = pd.concat(tables, ignore_index=True)[cols]
+    w = None if a.no_edge_correction else allp.weight
+    s, psd = size_summary(allp.eq_diam_um, w), psd_table(allp.eq_diam_um, w)
+    allp.round(3).to_csv(out / "particles.csv", index=False)
+    psd.round(5).to_csv(out / "psd.csv", index=False)
+    fig, ax = plt.subplots(figsize=(7, 3.5)); plot_psd(psd, s, ax); fig.tight_layout(); fig.savefig(out / "psd.png", dpi=120)
+    print(f"{s['n']} particles: D10 {s['d10']:.1f}  D50 {s['d50']:.1f}  D90 {s['d90']:.1f}  mean {s['mean']:.1f} ± {s['sd']:.1f} µm")
+    print(f"written to {out}/: particles.csv, psd.csv, psd.png and one overlay per image")
+
+
+if __name__ == "__main__":
+    main()
