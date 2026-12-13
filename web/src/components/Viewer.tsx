@@ -124,7 +124,7 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
           <div className="absolute inset-0 grid place-items-center">{placeholder}</div>
         )}
         {busy && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[9%] animate-[sweep-y_1.3s_linear_infinite] border-b border-teal-200/70 bg-gradient-to-b from-transparent via-teal-300/5 to-teal-300/25" />
+          <div className="bg-aurora pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-90" />      /* static on purpose: see data-analysing in index.css */
         )}
         {tip && (
           <div className="pointer-events-none absolute z-10 min-w-44 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl border border-white/10 bg-slate-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur"

@@ -154,3 +154,6 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
 }
+
+/* While frames are analysed the model needs the GPU: pause every decorative loop (see App.tsx). */
+:root[data-analysing] *, :root[data-analysing] *::before, :root[data-analysing] *::after { animation-play-state: paused !important; }

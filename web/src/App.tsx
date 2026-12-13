@@ -75,6 +75,13 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // The model shares the GPU with the page. Any running CSS animation makes the browser redraw at 60 fps,
+  // which roughly triples inference time (measured: ~305 -> ~105 ms). Decorative loops pause while frames are analysed.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-analysing', running || busy)
+    return () => document.documentElement.removeAttribute('data-analysing')
+  }, [running, busy])
+
   const model = models[s.modelKey]
   const ready = model?.status === 'ready'
   useEffect(() => { load(s.modelKey) }, [s.modelKey, load])
