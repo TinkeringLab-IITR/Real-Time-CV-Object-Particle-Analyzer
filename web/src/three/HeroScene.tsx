@@ -1,0 +1,182 @@
+// Hero background: a volume of glossy microspheres. A focal plane sweeps through the depth; beads that
+// come into focus light up in their size colour and get a measurement label — the app's idea, in 3D.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
+import { Environment, Html, Lightformer } from '@react-three/drei'
+import * as THREE from 'three'
+
+const SIZES = [
+  { um: 150, r: 0.2, color: '#5eead4' },
+  { um: 300, r: 0.36, color: '#38bdf8' },
+  { um: 400, r: 0.48, color: '#a78bfa' },
+  { um: 500, r: 0.6, color: '#f0abfc' },
+]
+const Z_NEAR = 1.6, Z_FAR = -9.5
+
+function rng(seed: number) {            // small deterministic generator, so the layout is the same on every visit
+  let a = seed
+  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+
+interface Bead { x: number; y: number; z: number; r: number; um: number; color: THREE.Color; phase: number; speed: number }
+
+function makeBeads(n: number): Bead[] {
+  const rand = rng(7)
+  return Array.from({ length: n }, () => {
+    const s = SIZES[rand() < 0.5 ? 0 : rand() < 0.5 ? 1 : rand() < 0.6 ? 2 : 3]
+    const z = Z_FAR + rand() * (Z_NEAR - Z_FAR)
+    const spread = 1 + (Z_NEAR - z) * 0.11                       // wider field further away
+    return {
+      x: (rand() - 0.5) * 17 * spread, y: (rand() - 0.5) * 9.5 * spread, z,
+      r: s.r * (0.94 + rand() * 0.12), um: s.um * (0.97 + rand() * 0.06), color: new THREE.Color(s.color),
+      phase: rand() * Math.PI * 2, speed: 0.25 + rand() * 0.35,
+    }
+  })
+}
+
+const DIM = new THREE.Color('#22335c')
+const focalZ = (t: number) => Z_FAR + (Z_NEAR - Z_FAR) * (0.5 - 0.5 * Math.cos(t * 0.42))
+
+function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObject<{ x: number; y: number }>; small: boolean }) {
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const glow = useRef<THREE.InstancedMesh>(null)
+  const group = useRef<THREE.Group>(null)
+  const frame = useRef<THREE.Group>(null)
+  const light = useRef<THREE.PointLight>(null)
+  const heat = useMemo(() => new Float32Array(beads.length), [beads])
+  const labelled = useMemo(() => beads.map((b, i) => ({ b, i })).filter(({ b }) => (small ? Math.abs(b.x) < 1.8 && b.y < -1.2 && b.y > -4 : b.x > 0.8 && b.x < 6.5 && Math.abs(b.y) < 2.8) && b.z > -7).slice(0, small ? 4 : 9), [beads, small])
+  const labelRefs = useRef<(HTMLDivElement | null)[]>([])
+  const anchorRefs = useRef<(THREE.Group | null)[]>([])
+  const dummy = useMemo(() => new THREE.Object3D(), [])
+  const col = useMemo(() => new THREE.Color(), [])
+  const glowTex = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128
+    const g = c.getContext('2d')!
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)'); grad.addColorStop(0.35, 'rgba(255,255,255,0.25)'); grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128)
+    return new THREE.CanvasTexture(c)
+  }, [])
+
+  useFrame((state, dt) => {
+    const t = state.clock.elapsedTime
+    const zf = focalZ(t)
+    const m = mesh.current, gl = glow.current
+    if (!m || !gl) return
+    for (let i = 0; i < beads.length; i++) {
+      const b = beads[i]
+      const y = b.y + Math.sin(t * b.speed + b.phase) * 0.22, x = b.x + Math.cos(t * b.speed * 0.7 + b.phase) * 0.14
+      const target = Math.exp(-(((b.z - zf) / 0.85) ** 2))
+      heat[i] += (target - heat[i]) * Math.min(1, dt * (target > heat[i] ? 9 : 1.6))     // light up fast, fade slowly
+      const h = heat[i]
+      dummy.position.set(x, y, b.z); dummy.scale.setScalar(b.r * (1 + 0.1 * h)); dummy.updateMatrix()
+      m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.copy(DIM).lerp(b.color, h))
+      dummy.scale.setScalar(b.r * 4.2 * h + 0.0001); dummy.updateMatrix()
+      gl.setMatrixAt(i, dummy.matrix); gl.setColorAt(i, col.copy(b.color).multiplyScalar(0.8 * h))
+    }
+    m.instanceMatrix.needsUpdate = true; gl.instanceMatrix.needsUpdate = true
+    if (m.instanceColor) m.instanceColor.needsUpdate = true
+    if (gl.instanceColor) gl.instanceColor.needsUpdate = true
+
+    labelled.forEach(({ b, i }, k) => {
+      const a = anchorRefs.current[k], el = labelRefs.current[k]
+      if (a) a.position.set(b.x, b.y + Math.sin(t * b.speed + b.phase) * 0.22 + b.r + 0.32, b.z)
+      if (el) { const h = Math.min(1, heat[i] * 1.6); el.style.opacity = String(h); el.style.transform = `translateY(${(1 - h) * 8}px) scale(${0.9 + 0.1 * h})` }
+    })
+
+    if (frame.current) frame.current.position.z = zf
+    if (light.current) light.current.position.set(0, 0, zf + 1.5)
+    if (group.current) {
+      const p = pointer.current
+      group.current.rotation.y += (p.x * 0.14 - group.current.rotation.y) * 0.04
+      group.current.rotation.x += (-p.y * 0.09 - group.current.rotation.x) * 0.04
+      group.current.position.y = window.scrollY * 0.0035
+    }
+  })
+
+  return (
+    <group ref={group}>
+      <instancedMesh ref={mesh} args={[undefined, undefined, beads.length]} frustumCulled={false}>
+        <sphereGeometry args={[1, 28, 18]} />
+        {/* standard material: the physical one (clearcoat + iridescence) cost several times more per pixel */}
+        <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0.25} envMapIntensity={1.9} />
+      </instancedMesh>
+      <instancedMesh ref={glow} args={[undefined, undefined, beads.length]} frustumCulled={false} renderOrder={2}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={glowTex} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} />
+      </instancedMesh>
+
+      {/* focal plane: corner brackets that travel through the depth */}
+      <group ref={frame}>
+        <FocalFrame w={small ? 5.2 : 11.5} h={small ? 9 : 6.2} />
+      </group>
+      <pointLight ref={light} color="#bae6fd" intensity={60} distance={8} decay={1.5} />
+
+      {labelled.map(({ b }, k) => (
+        <group key={k} ref={(g) => { anchorRefs.current[k] = g }}>
+          <Html center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+            <div aria-hidden ref={(el) => { labelRefs.current[k] = el }} style={{ opacity: 0 }}
+              className="whitespace-nowrap rounded-md border border-white/15 bg-slate-950/85 px-2 py-0.5 font-mono text-[11px] text-slate-100 shadow-lg">
+              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: `#${b.color.getHexString()}` }} />
+              {b.um.toFixed(1)} µm
+            </div>
+          </Html>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+function FocalFrame({ w, h }: { w: number; h: number }) {
+  const geo = useMemo(() => {
+    const x = w / 2, y = h / 2, c = 0.7
+    const p = [
+      -x, y - c, 0, -x, y, 0, -x, y, 0, -x + c, y, 0,   x - c, y, 0, x, y, 0, x, y, 0, x, y - c, 0,
+      x, -y + c, 0, x, -y, 0, x, -y, 0, x - c, -y, 0,   -x + c, -y, 0, -x, -y, 0, -x, -y, 0, -x, -y + c, 0,
+    ]
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+    return g
+  }, [w, h])
+  return (
+    <lineSegments geometry={geo}>
+      <lineBasicMaterial color="#7dd3fc" transparent opacity={0.8} toneMapped={false} fog={false} />
+    </lineSegments>
+  )
+}
+
+export default function HeroScene() {
+  const wrap = useRef<HTMLDivElement>(null)
+  const pointer = useRef({ x: 0, y: 0 })
+  const [active, setActive] = useState(true)
+  const small = typeof window !== 'undefined' && window.innerWidth < 768
+  const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const beads = useMemo(() => makeBeads(small ? 50 : 100), [small])
+
+  useEffect(() => {
+    const move = (e: PointerEvent) => { pointer.current = { x: (e.clientX / window.innerWidth) * 2 - 1, y: -(e.clientY / window.innerHeight) * 2 + 1 } }
+    window.addEventListener('pointermove', move, { passive: true })
+    // render only while the hero is on screen and the tab is visible: the GPU is needed for the model
+    const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting && !document.hidden), { threshold: 0.02 })
+    if (wrap.current) io.observe(wrap.current)
+    return () => { window.removeEventListener('pointermove', move); io.disconnect() }
+  }, [])
+
+  return (
+    <div ref={wrap} aria-hidden className="absolute inset-0 animate-[fade-in_1.8s_ease-out_both]">
+      <Canvas dpr={[1, 1.25]} camera={{ position: [0, 0, small ? 17 : 11], fov: 38, near: 0.1, far: 60 }}
+        gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }} frameloop={still ? 'demand' : active ? 'always' : 'never'}>
+        <fog attach="fog" args={['#04060c', small ? 14 : 8.5, small ? 31 : 24]} />
+        <ambientLight intensity={0.25} />
+        <Environment resolution={128}>
+          {/* broad, soft light walls: gradients on the beads instead of hard reflected shapes */}
+          <Lightformer form="circle" intensity={2.2} color="#5eead4" position={[-9, 5, 6]} scale={16} target={[0, 0, 0]} />
+          <Lightformer form="circle" intensity={2.4} color="#a78bfa" position={[9, -4, 6]} scale={16} target={[0, 0, 0]} />
+          <Lightformer form="circle" intensity={1.6} color="#e0f2fe" position={[0, 10, 2]} scale={14} target={[0, 0, 0]} />
+          <Lightformer form="circle" intensity={1.2} color="#38bdf8" position={[0, -10, -4]} scale={14} target={[0, 0, 0]} />
+        </Environment>
+        <Beads beads={beads} pointer={pointer} small={small} />
+      </Canvas>
+    </div>
+  )
+}
