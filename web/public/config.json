@@ -1,0 +1,77 @@
+{
+  "models": {
+    "robust": {
+      "file": "models/robust.onnx",
+      "conf": 0.25,
+      "um_per_px": 0.7991,
+      "label": "Robust (variable lighting)",
+      "val_F1": 0.9421,
+      "test_F1": 0.9462
+    },
+    "lab": {
+      "file": "models/lab.onnx",
+      "conf": 0.25,
+      "um_per_px": 0.8003,
+      "label": "Lab (controlled lighting)",
+      "val_F1": 0.9546666666666667,
+      "test_F1": 0.93
+    }
+  },
+  "default_model": "robust",
+  "input_long_side": 1024,
+  "iou": 0.7,
+  "max_det": 300,
+  "edge_margin": 5,
+  "min_area_px": 400,
+  "denoise": {
+    "method": "gauss",
+    "ref_noise": 3.622370612274411,
+    "factor": 1.5,
+    "offset": 2.0,
+    "sigma_per_noise": 0.12,
+    "max_sigma": 3.0
+  },
+  "samples": [
+    {
+      "file": "samples/PS150_2.5wt_1488.png",
+      "nominal_um": 150,
+      "folder": "PS150_2.5wt"
+    },
+    {
+      "file": "samples/PS150_2.5wt_1811.png",
+      "nominal_um": 150,
+      "folder": "PS150_2.5wt"
+    },
+    {
+      "file": "samples/PS300_2.5wt_10436.png",
+      "nominal_um": 300,
+      "folder": "PS300_2.5wt"
+    },
+    {
+      "file": "samples/PS300_2.5wt_10212.png",
+      "nominal_um": 300,
+      "folder": "PS300_2.5wt"
+    },
+    {
+      "file": "samples/PS400_2.5wt_1823.png",
+      "nominal_um": 400,
+      "folder": "PS400_2.5wt"
+    },
+    {
+      "file": "samples/PS400_2.5wt_1463.png",
+      "nominal_um": 400,
+      "folder": "PS400_2.5wt"
+    },
+    {
+      "file": "samples/PS500_3.3wt_1586.png",
+      "nominal_um": 500,
+      "folder": "PS500_3.3wt"
+    },
+    {
+      "file": "samples/PS500_3.3wt_1660.png",
+      "nominal_um": 500,
+      "folder": "PS500_3.3wt"
+    }
+  ],
+  "dataset": "PolyS (OpenCrystalData), CC BY-SA 4.0"
+}
