@@ -1,0 +1,206 @@
+{
+  "normalise": "none",
+  "denoise": "gauss",
+  "f1_table": {
+    "none": {
+      "clean": 0.9547,
+      "darker \u00d70.6": 0.878,
+      "brighter \u00d71.4": 0.9266,
+      "low contrast \u00d70.5": 0.875,
+      "exposure \u00d70.5": 0.9362,
+      "exposure \u00d71.5": 0.9355,
+      "gamma 0.6": 0.9356,
+      "gamma 1.6": 0.9169,
+      "noise \u03c3=8": 0.9315,
+      "noise \u03c3=20": 0.8
+    },
+    "meanstd": {
+      "clean": 0.9188,
+      "darker \u00d70.6": 0.8902,
+      "brighter \u00d71.4": 0.9341,
+      "low contrast \u00d70.5": 0.9188,
+      "exposure \u00d70.5": 0.9157,
+      "exposure \u00d71.5": 0.9351,
+      "gamma 0.6": 0.9399,
+      "gamma 1.6": 0.898,
+      "noise \u03c3=8": 0.906,
+      "noise \u03c3=20": 0.8101
+    },
+    "pct": {
+      "clean": 0.9205,
+      "darker \u00d70.6": 0.8934,
+      "brighter \u00d71.4": 0.9333,
+      "low contrast \u00d70.5": 0.9174,
+      "exposure \u00d70.5": 0.9174,
+      "exposure \u00d71.5": 0.9396,
+      "gamma 0.6": 0.9474,
+      "gamma 1.6": 0.9017,
+      "noise \u03c3=8": 0.8991,
+      "noise \u03c3=20": 0.8025
+    },
+    "hist": {
+      "clean": 0.9263,
+      "darker \u00d70.6": 0.9169,
+      "brighter \u00d71.4": 0.8703,
+      "low contrast \u00d70.5": 0.9263,
+      "exposure \u00d70.5": 0.9263,
+      "exposure \u00d71.5": 0.8541,
+      "gamma 0.6": 0.9288,
+      "gamma 1.6": 0.9263,
+      "noise \u03c3=8": 0.9307,
+      "noise \u03c3=20": 0.7767
+    },
+    "bg": {
+      "clean": 0.907,
+      "darker \u00d70.6": 0.8793,
+      "brighter \u00d71.4": 0.6923,
+      "low contrast \u00d70.5": 0.907,
+      "exposure \u00d70.5": 0.907,
+      "exposure \u00d71.5": 0.5821,
+      "gamma 0.6": 0.9373,
+      "gamma 1.6": 0.8757,
+      "noise \u03c3=8": 0.8991,
+      "noise \u03c3=20": 0.7949
+    }
+  },
+  "summary": {
+    "mean F1": {
+      "none": 0.909,
+      "meanstd": 0.9067,
+      "pct": 0.9072,
+      "hist": 0.8983,
+      "bg": 0.8382
+    },
+    "worst F1": {
+      "none": 0.8,
+      "meanstd": 0.8101,
+      "pct": 0.8025,
+      "hist": 0.7767,
+      "bg": 0.5821
+    },
+    "clean F1": {
+      "none": 0.9547,
+      "meanstd": 0.9188,
+      "pct": 0.9205,
+      "hist": 0.9263,
+      "bg": 0.907
+    },
+    "mean size err %": {
+      "none": 1.9357,
+      "meanstd": 2.9894,
+      "pct": 2.0131,
+      "hist": 1.9578,
+      "bg": 6.5428
+    }
+  },
+  "denoise_table": [
+    {
+      "condition": "clean",
+      "denoise": "none",
+      "ms_per_frame": 10.7486,
+      "predicted": 188,
+      "annotated": 187,
+      "matched": 179,
+      "precision": 0.9521,
+      "recall": 0.9572,
+      "F1": 0.9547,
+      "size_err_pct": 1.4981
+    },
+    {
+      "condition": "clean",
+      "denoise": "gauss",
+      "ms_per_frame": 10.3228,
+      "predicted": 188,
+      "annotated": 187,
+      "matched": 179,
+      "precision": 0.9521,
+      "recall": 0.9572,
+      "F1": 0.9547,
+      "size_err_pct": 1.4981
+    },
+    {
+      "condition": "clean",
+      "denoise": "nlmeans",
+      "ms_per_frame": 8.8706,
+      "predicted": 188,
+      "annotated": 187,
+      "matched": 179,
+      "precision": 0.9521,
+      "recall": 0.9572,
+      "F1": 0.9547,
+      "size_err_pct": 1.4981
+    },
+    {
+      "condition": "noise \u03c3=8",
+      "denoise": "none",
+      "ms_per_frame": 11.0949,
+      "predicted": 178,
+      "annotated": 187,
+      "matched": 170,
+      "precision": 0.9551,
+      "recall": 0.9091,
+      "F1": 0.9315,
+      "size_err_pct": 2.2326
+    },
+    {
+      "condition": "noise \u03c3=8",
+      "denoise": "gauss",
+      "ms_per_frame": 16.1823,
+      "predicted": 183,
+      "annotated": 187,
+      "matched": 173,
+      "precision": 0.9454,
+      "recall": 0.9251,
+      "F1": 0.9351,
+      "size_err_pct": 2.1681
+    },
+    {
+      "condition": "noise \u03c3=8",
+      "denoise": "nlmeans",
+      "ms_per_frame": 832.5743,
+      "predicted": 175,
+      "annotated": 187,
+      "matched": 171,
+      "precision": 0.9771,
+      "recall": 0.9144,
+      "F1": 0.9448,
+      "size_err_pct": 1.1519
+    },
+    {
+      "condition": "noise \u03c3=20",
+      "denoise": "none",
+      "ms_per_frame": 10.5065,
+      "predicted": 128,
+      "annotated": 187,
+      "matched": 126,
+      "precision": 0.9844,
+      "recall": 0.6738,
+      "F1": 0.8,
+      "size_err_pct": 2.1156
+    },
+    {
+      "condition": "noise \u03c3=20",
+      "denoise": "gauss",
+      "ms_per_frame": 17.9594,
+      "predicted": 174,
+      "annotated": 187,
+      "matched": 168,
+      "precision": 0.9655,
+      "recall": 0.8984,
+      "F1": 0.9307,
+      "size_err_pct": 2.0376
+    },
+    {
+      "condition": "noise \u03c3=20",
+      "denoise": "nlmeans",
+      "ms_per_frame": 778.2609,
+      "predicted": 166,
+      "annotated": 187,
+      "matched": 162,
+      "precision": 0.9759,
+      "recall": 0.8663,
+      "F1": 0.9178,
+      "size_err_pct": 2.6336
+    }
+  ]
+}

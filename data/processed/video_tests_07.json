@@ -1,0 +1,213 @@
+{
+  "conditions": [
+    {
+      "condition": "clean PNG",
+      "predicted": 188,
+      "annotated": 187,
+      "matched": 179,
+      "precision": 0.9521,
+      "recall": 0.9572,
+      "F1": 0.9547,
+      "size_err_pct": 1.4981,
+      "\u0394F1 vs clean": 0.0
+    },
+    {
+      "condition": "H.264 CRF 23 (13.6 MB per 100-frame clip)",
+      "predicted": 185,
+      "annotated": 187,
+      "matched": 175,
+      "precision": 0.9459,
+      "recall": 0.9358,
+      "F1": 0.9409,
+      "size_err_pct": 2.3028,
+      "\u0394F1 vs clean": -0.0138
+    },
+    {
+      "condition": "H.264 CRF 35 (0.3 MB per 100-frame clip)",
+      "predicted": 171,
+      "annotated": 187,
+      "matched": 168,
+      "precision": 0.9825,
+      "recall": 0.8984,
+      "F1": 0.9385,
+      "size_err_pct": 1.9008,
+      "\u0394F1 vs clean": -0.0161
+    },
+    {
+      "condition": "motion blur 5 px",
+      "predicted": 181,
+      "annotated": 187,
+      "matched": 173,
+      "precision": 0.9558,
+      "recall": 0.9251,
+      "F1": 0.9402,
+      "size_err_pct": 1.3792,
+      "\u0394F1 vs clean": -0.0144
+    },
+    {
+      "condition": "motion blur 11 px",
+      "predicted": 183,
+      "annotated": 187,
+      "matched": 175,
+      "precision": 0.9563,
+      "recall": 0.9358,
+      "F1": 0.9459,
+      "size_err_pct": 1.0089,
+      "\u0394F1 vs clean": -0.0087
+    },
+    {
+      "condition": "motion blur 21 px",
+      "predicted": 182,
+      "annotated": 187,
+      "matched": 172,
+      "precision": 0.9451,
+      "recall": 0.9198,
+      "F1": 0.9322,
+      "size_err_pct": 2.1508,
+      "\u0394F1 vs clean": -0.0224
+    },
+    {
+      "condition": "defocus \u03c3=1.5",
+      "predicted": 186,
+      "annotated": 187,
+      "matched": 176,
+      "precision": 0.9462,
+      "recall": 0.9412,
+      "F1": 0.9437,
+      "size_err_pct": 1.2114,
+      "\u0394F1 vs clean": -0.011
+    },
+    {
+      "condition": "defocus \u03c3=3",
+      "predicted": 182,
+      "annotated": 187,
+      "matched": 173,
+      "precision": 0.9505,
+      "recall": 0.9251,
+      "F1": 0.9377,
+      "size_err_pct": 1.1527,
+      "\u0394F1 vs clean": -0.017
+    },
+    {
+      "condition": "noise \u03c3=8",
+      "predicted": 180,
+      "annotated": 187,
+      "matched": 170,
+      "precision": 0.9444,
+      "recall": 0.9091,
+      "F1": 0.9264,
+      "size_err_pct": 2.2678,
+      "\u0394F1 vs clean": -0.0282
+    },
+    {
+      "condition": "noise \u03c3=20",
+      "predicted": 131,
+      "annotated": 187,
+      "matched": 130,
+      "precision": 0.9924,
+      "recall": 0.6952,
+      "F1": 0.8176,
+      "size_err_pct": 2.105,
+      "\u0394F1 vs clean": -0.1371
+    },
+    {
+      "condition": "darker \u00d70.6",
+      "predicted": 223,
+      "annotated": 187,
+      "matched": 180,
+      "precision": 0.8072,
+      "recall": 0.9626,
+      "F1": 0.878,
+      "size_err_pct": 2.3172,
+      "\u0394F1 vs clean": -0.0766
+    },
+    {
+      "condition": "brighter \u00d71.4",
+      "predicted": 167,
+      "annotated": 187,
+      "matched": 164,
+      "precision": 0.982,
+      "recall": 0.877,
+      "F1": 0.9266,
+      "size_err_pct": 1.5246,
+      "\u0394F1 vs clean": -0.0281
+    },
+    {
+      "condition": "low contrast \u00d70.5",
+      "predicted": 149,
+      "annotated": 187,
+      "matched": 147,
+      "precision": 0.9866,
+      "recall": 0.7861,
+      "F1": 0.875,
+      "size_err_pct": 1.3516,
+      "\u0394F1 vs clean": -0.0797
+    },
+    {
+      "condition": "720p camera",
+      "predicted": 186,
+      "annotated": 187,
+      "matched": 177,
+      "precision": 0.9516,
+      "recall": 0.9465,
+      "F1": 0.9491,
+      "size_err_pct": 1.4972,
+      "\u0394F1 vs clean": -0.0056
+    },
+    {
+      "condition": "480p camera",
+      "predicted": 184,
+      "annotated": 187,
+      "matched": 175,
+      "precision": 0.9511,
+      "recall": 0.9358,
+      "F1": 0.9434,
+      "size_err_pct": 1.34,
+      "\u0394F1 vs clean": -0.0113
+    }
+  ],
+  "stream": [
+    {
+      "folder": "PS150_3.3wt",
+      "nominal": 150,
+      "beads_total": 139.0,
+      "beads_per_frame": 1.39,
+      "empty_frames": 28.0,
+      "final_median": 150.626,
+      "error_pct": 0.417,
+      "frames_to_settle_2pct": 1.0
+    },
+    {
+      "folder": "PS300_3.3wt",
+      "nominal": 300,
+      "beads_total": 32.0,
+      "beads_per_frame": 0.32,
+      "empty_frames": 69.0,
+      "final_median": 298.548,
+      "error_pct": -0.484,
+      "frames_to_settle_2pct": 13.0
+    },
+    {
+      "folder": "PS400_3.3wt",
+      "nominal": 400,
+      "beads_total": 4.0,
+      "beads_per_frame": 0.04,
+      "empty_frames": 96.0,
+      "final_median": 397.787,
+      "error_pct": -0.553,
+      "frames_to_settle_2pct": 79.0
+    },
+    {
+      "folder": "PS500_3.3wt",
+      "nominal": 500,
+      "beads_total": 13.0,
+      "beads_per_frame": 0.13,
+      "empty_frames": 87.0,
+      "final_median": 523.078,
+      "error_pct": 4.616,
+      "frames_to_settle_2pct": 77.0
+    }
+  ],
+  "ms_per_frame_median": 135.9182500091265,
+  "ms_per_frame_p90": 162.99486000061734
+}
