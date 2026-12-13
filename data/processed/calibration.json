@@ -1,0 +1,6 @@
+{
+  "um_per_px": 0.7959,
+  "source": "03_opencv_detection.ipynb, train folders, median equal-area diameter",
+  "train_folders": 13,
+  "train_beads": 290
+}
