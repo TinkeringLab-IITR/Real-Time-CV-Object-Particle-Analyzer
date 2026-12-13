@@ -32,31 +32,28 @@ export function HowItWorks() {
   return (
     <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-28 sm:px-8">
       <SectionTitle eyebrow="How it works" title="Six steps, one" accent="browser tab." sub="No server, no upload, no install. The model and every measurement run on your device, on the GPU when one is available." />
-      <div className="relative mt-14">
-        <motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, margin: '-100px' }} transition={{ duration: 1.8, ease: EASE }}
-          className="absolute left-0 right-0 top-9 hidden h-px origin-left bg-gradient-to-r from-teal-300/70 via-sky-400/70 to-violet-400/70 xl:block" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          {STEPS.map((s, i) => (
-            <Reveal key={s.title} delay={i * 0.08}>
-              <Spotlight tilt className="h-full rounded-3xl p-5">
-                <div className="relative mb-5 flex items-center justify-between">
-                  <span className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-ink-2 text-teal-200 shadow-[0_0_24px_-4px_rgba(94,234,212,0.6)]">
-                    <s.icon className="h-4 w-4" />
-                  </span>
-                  <span className="font-mono text-xs text-slate-600">0{i + 1}</span>
-                </div>
-                <h3 className="font-display text-lg font-medium text-white">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">{s.text}</p>
-              </Spotlight>
-            </Reveal>
-          ))}
-        </div>
+      {/* three wide cards per row: six narrow ones squeezed each sentence into a column of a few words */}
+      <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {STEPS.map((s, i) => (
+          <Reveal key={s.title} delay={(i % 3) * 0.07}>
+            <Spotlight tilt className="h-full rounded-3xl p-6 sm:p-7">
+              <div className="flex items-center gap-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/15 bg-ink-2 text-teal-200 shadow-[0_0_24px_-4px_rgba(94,234,212,0.6)]">
+                  <s.icon className="h-5 w-5" />
+                </span>
+                <h3 className="font-display text-xl font-medium text-white">{s.title}</h3>
+                <span className="ml-auto font-display text-3xl font-medium tabular-nums text-white/10">0{i + 1}</span>
+              </div>
+              <p className="mt-4 text-[15px] leading-relaxed text-slate-400">{s.text}</p>
+            </Spotlight>
+          </Reveal>
+        ))}
       </div>
     </section>
   )
 }
 
-function Bar({ label, value, max = 1, min = 0, tone, note, delay = 0 }: { label: string; value: number; max?: number; min?: number; tone: 'aurora' | 'muted' | 'violet'; note?: string; delay?: number }) {
+function Bar({ label, value, max = 1, min = 0, tone, note, sub, delay = 0 }: { label: string; value: number; max?: number; min?: number; tone: 'aurora' | 'muted' | 'violet'; note?: string; sub?: string; delay?: number }) {
   const w = `${Math.max(2, ((value - min) / (max - min)) * 100)}%`
   const fill = { aurora: 'bg-aurora', muted: 'bg-slate-500/70', violet: 'bg-violet-400/80' }[tone]
   return (
@@ -69,6 +66,7 @@ function Bar({ label, value, max = 1, min = 0, tone, note, delay = 0 }: { label:
         <motion.div initial={{ width: 0 }} whileInView={{ width: w }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 1.4, delay, ease: EASE }}
           className={`h-full rounded-full ${fill}`} />
       </div>
+      {sub && <p className="mt-1.5 text-xs text-slate-500">{sub}</p>}
     </div>
   )
 }
@@ -90,7 +88,7 @@ const LIMITS: [string, string][] = [
   ['Particles at the frame border', 'Particles cut by the border, or within a few pixels of it, are skipped. On the test frames this is the main reason the count ran 9% low (345 of 380).'],
   ['Large particles', 'At this magnification a 500 µm bead fills most of the frame height and rarely fits in view, so few are measured.'],
   ['Scale', 'Microns per pixel belong to one microscope and magnification. Sizes from another setup are wrong until it is calibrated with particles of known size.'],
-  ['Video and live view', 'A particle is measured again in every frame it appears in. The distribution is still valid; the count is not a number of distinct particles.'],
+  ['Video and live view', 'A particle that moves is measured again in each frame it appears in; only particles that have not moved since the previous frame are skipped. The count is therefore not a number of distinct particles.'],
 ]
 
 interface Props {
@@ -127,10 +125,11 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
             <h3 className="font-display text-xl font-medium text-white">Three detectors, same test frames</h3>
             <p className="mt-1.5 text-sm text-slate-400">A particle counts as found when its mask overlaps the annotation by IoU ≥ 0.5.</p>
             <div className="mt-6 space-y-5">
-              <Bar label="Robust model" note="default" value={r.test_F1} tone="aurora" />
-              <Bar label="Lab model" value={l.test_F1} tone="violet" delay={0.1} />
-              <Bar label="Classical OpenCV pipeline" value={0.703} tone="muted" delay={0.2} />
+              <Bar label="Robust model" note="default" value={r.test_F1} tone="aurora" sub="Finds 343 of the 380 annotated beads; 2 detections have no annotation." />
+              <Bar label="Lab model" value={l.test_F1} tone="violet" delay={0.1} sub="Finds 332 of 380; 2 detections have no annotation." />
+              <Bar label="Classical OpenCV pipeline" value={0.703} tone="muted" delay={0.2} sub="Threshold, focus filter and watershed. Finds 213 of 380; 13 detections have no annotation." />
             </div>
+            <p className="mt-6 text-xs leading-relaxed text-slate-500">F1 combines how many beads are found with how many detections are correct. The test folders were kept apart until the settings were fixed.</p>
           </Spotlight>
         </Reveal>
         <Reveal delay={0.1}>
@@ -160,12 +159,12 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
 
       <Reveal>
         <div className="glass mt-4 rounded-3xl p-7">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-            <div className="lg:w-80 lg:shrink-0">
+          <div className="flex flex-col gap-5">
+            <div className="max-w-2xl">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><ShieldCheck className="h-5 w-5" /></span>
               <h3 className="mt-4 font-display text-xl font-medium text-white">Check it on your own device</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-                Runs the {config.samples.length} sample frames through both models in this tab and compares every measured particle with the Python reference.
+                Runs the {config.samples.length} sample frames through both models in this tab and compares every measured particle with the Python reference. Takes a few seconds.
               </p>
             </div>
             <div className="min-w-0 flex-1"><SelfTest config={config} analyze={analyze} ensureModel={ensureModel} /></div>
@@ -201,11 +200,12 @@ export function Footer({ config }: { config: AppConfig }) {
         </div>
         <ul className="grid gap-x-8 gap-y-3 text-sm leading-relaxed text-slate-400 sm:grid-cols-2">
           <li><span className="text-slate-200">Data.</span> {config.dataset}: polystyrene microspheres, 150–500 µm. The demo frames come from this dataset.</li>
-          <li><span className="text-slate-200">Scale.</span> The default {config.models.robust.um_per_px} µm/px belongs to the PolyS camera. Calibrate with beads of known size for another microscope.</li>
-          <li><span className="text-slate-200">Focus.</span> Only sharp, in-focus particles are counted, as in the annotations.</li>
-          <li><span className="text-slate-200">Video.</span> A particle is counted again in every frame it appears in; reset the session between samples.</li>
           <li><span className="text-slate-200">Model.</span> YOLOv8n-seg (Ultralytics, AGPL-3.0), fine-tuned for this project. Inference with ONNX Runtime Web.</li>
-          <li><span className="text-slate-200">Limits.</span> Lighting robustness was tested on synthetic distortions of real frames, not on other microscopes.</li>
+          <li><span className="text-slate-200">Privacy.</span> Images, video and camera frames are processed in this browser tab and never sent anywhere.</li>
+          <li>
+            <span className="text-slate-200">Source.</span> Code, notebooks and the test results are on{' '}
+            <a href="https://github.com/gautamhardik/Real-Time-CV-Object-Particle-Analyzer" target="_blank" rel="noreferrer" className="text-teal-200 underline decoration-teal-200/40 underline-offset-2 hover:decoration-teal-200">GitHub</a>.
+          </li>
         </ul>
       </div>
     </footer>

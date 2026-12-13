@@ -31,7 +31,8 @@ export function SelfTest({ config, analyze, ensureModel }: Props) {
         for (const s of config.samples) {
           const name = s.file.split('/').pop()!
           const bmp = await createImageBitmap(await (await fetch(`/${s.file}`)).blob())
-          const { data } = await capture(bmp, bmp.width, bmp.height)
+          const { data, bitmap } = await capture(bmp, bmp.width, bmp.height)
+          bmp.close(); bitmap.close()
           const m = config.models[key]
           const r = await analyze(key, data, { conf: m.conf, iou: config.iou, maxDet: config.max_det, longSide: config.input_long_side,
             denoise: config.denoise, edgeMargin: config.edge_margin, minArea: config.min_area_px })

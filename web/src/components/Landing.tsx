@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { motion, useScroll, useTransform } from 'motion/react'
 import { ArrowDown, Camera, Microscope, Play } from 'lucide-react'
-import { CountUp, Magnetic, Words } from './fx'
+import { CountUp, Magnetic, Safe, Words } from './fx'
 import { Button, Eyebrow } from './ui'
 
 const HeroScene = lazy(() => import('../three/HeroScene'))
@@ -47,7 +47,8 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
   const fade = useTransform(scrollY, [0, 500], [1, 0])
   return (
     <section id="top" className="relative flex min-h-[100svh] items-center overflow-hidden">
-      <Suspense fallback={null}><HeroScene /></Suspense>
+      {/* the page works without the 3D scene: if WebGL is missing it is simply left out */}
+      <Safe><Suspense fallback={null}><HeroScene /></Suspense></Safe>
       {/* veils: keep the text readable and melt the scene into the page */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_18%_50%,rgba(4,6,12,0.86),transparent_70%)] max-md:bg-[linear-gradient(180deg,rgba(4,6,12,0.82)_0%,rgba(4,6,12,0.55)_55%,transparent_80%)]" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent to-ink" />
@@ -91,7 +92,7 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
       </motion.div>
 
       <motion.a href="#studio" style={{ opacity: fade }}
-        className="absolute bottom-7 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-slate-400 hover:text-white">
+        className="absolute bottom-7 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-slate-400 hover:text-white [@media(max-height:940px)]:hidden">
         Scroll
         <span className="grid h-9 w-9 animate-float place-items-center rounded-full border border-white/15 bg-white/5 backdrop-blur"><ArrowDown className="h-4 w-4" /></span>
       </motion.a>

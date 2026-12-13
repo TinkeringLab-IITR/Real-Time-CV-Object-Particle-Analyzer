@@ -1,18 +1,25 @@
 // Small motion primitives used across the page.
-import { useEffect, useRef, type ReactNode } from 'react'
+import { Component, useEffect, useRef, type ReactNode } from 'react'
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
 /** Fade + rise when scrolled into view. */
-export function Reveal({ children, delay = 0, y = 24, className }: { children: ReactNode; delay?: number; y?: number; className?: string }) {
+export function Reveal({ children, delay = 0, y = 16, className }: { children: ReactNode; delay?: number; y?: number; className?: string }) {
   return (
     <motion.div className={className} initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }}
-      transition={{ duration: 0.9, delay, ease: EASE }}>
+      whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }}
+      transition={{ duration: 0.6, delay, ease: EASE }}>
       {children}
     </motion.div>
   )
+}
+
+/** Renders `fallback` instead of crashing the page when a child fails (for example WebGL is unavailable for the 3D scene). */
+export class Safe extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() { return this.state.failed ? this.props.fallback ?? null : this.props.children }
 }
 
 /** Headline that rises word by word. `text` may contain *emphasised* words, rendered with `accent`. */

@@ -140,7 +140,7 @@ function FocalFrame({ w, h }: { w: number; h: number }) {
   }, [w, h])
   return (
     <lineSegments geometry={geo}>
-      <lineBasicMaterial color="#7dd3fc" transparent opacity={0.8} toneMapped={false} fog={false} />
+      <lineBasicMaterial color="#7dd3fc" transparent opacity={0.45} toneMapped={false} fog={false} />
     </lineSegments>
   )
 }

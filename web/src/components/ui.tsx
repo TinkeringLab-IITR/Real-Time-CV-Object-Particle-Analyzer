@@ -25,7 +25,7 @@ export function Segmented<T extends string>({ value, options, onChange, size = '
   return (
     <div className="inline-flex w-full rounded-full border border-white/10 bg-black/30 p-1">
       {options.map((o) => (
-        <button key={o.value} type="button" title={o.title} onClick={() => onChange(o.value)}
+        <button key={o.value} type="button" title={o.title} aria-pressed={value === o.value} onClick={() => onChange(o.value)}
           className={`relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium transition-colors duration-300 ${
             size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-2 py-2 text-xs sm:px-4 sm:text-sm'} ${value === o.value ? 'text-white' : 'text-slate-400 hover:text-slate-200'}`}>
           {value === o.value && (
