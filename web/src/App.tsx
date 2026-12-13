@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Activity, Camera, Download, Film, Gauge, Images, Pause, Play, RotateCcw, Settings2, Sparkles, Upload, X, Zap } from 'lucide-react'
+import { Activity, Camera, Download, Film, Gauge, Images, Microscope, Pause, Play, RotateCcw, Settings2, Sparkles, Upload, X, Zap } from 'lucide-react'
 import { Backdrop, LiveNumber, Reveal } from './components/fx'
 import { Hero, Nav } from './components/Landing'
 import { ParticleTable } from './components/ParticleTable'
@@ -64,6 +64,10 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const sampleBitmaps = useRef<ImageBitmap[]>([])
+  const [demoNote, setDemoNote] = useState('')
+  const [cams, setCams] = useState<MediaDeviceInfo[]>([])
+  const [camId, setCamId] = useState('')
+  const loopGen = useRef(0)                       // only the newest video loop keeps running
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
@@ -138,7 +142,9 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
     for (let i = 0; runningRef.current; i++) {
       const t0 = performance.now()
       const b = bmps[i % bmps.length]
-      await process(b, b.width, b.height, `demo:${config.samples[i % bmps.length].folder}`)
+      const sample = config.samples[i % bmps.length]
+      await process(b, b.width, b.height, `demo:${sample.folder}`)
+      setDemoNote(sample.note ?? '')
       const dt = performance.now() - t0
       if (dt < 450) await sleep(450 - dt)          // let each frame be seen
     }
@@ -164,13 +170,14 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   }
 
   const loopVideo = async (v: HTMLVideoElement, name: string, live: boolean) => {
+    const gen = ++loopGen.current
     runningRef.current = true; setRunning(true)
-    while (runningRef.current) {
+    while (runningRef.current && gen === loopGen.current) {
       if (!live && v.ended) break
       if (v.paused || v.readyState < 2 || !v.videoWidth) { await sleep(60); continue }
       await process(v, v.videoWidth, v.videoHeight, name)
     }
-    runningRef.current = false; setRunning(false)
+    if (gen === loopGen.current) { runningRef.current = false; setRunning(false) }
   }
 
   const startVideo = async (file?: File) => {
@@ -183,13 +190,18 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
     loopVideo(v, file?.name ?? (videoName || 'video'), false)
   }
 
-  const startCamera = async () => {
+  /** Live view from a camera; `id` picks one when several are connected (a microscope camera next to a webcam). */
+  const startCamera = async (id = camId) => {
     const v = videoRef.current
     if (!v) return
     try {
       stop(); setSource('camera'); setNotice('')
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { deviceId: id ? { exact: id } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
       streamRef.current = stream; v.removeAttribute('src'); v.srcObject = stream; await v.play()
+      // camera names are only available once permission is given
+      setCams((await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'))
+      setCamId(stream.getVideoTracks()[0]?.getSettings().deviceId ?? id)
       loopVideo(v, 'camera', true)
     } catch (e) { setNotice(`The camera could not be opened (${(e as Error).message}). Check the browser's camera permission.`) }
   }
@@ -230,7 +242,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   return (
     <div onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
       <Nav ready={ready} status={status} />
-      <Hero onDemo={() => { toStudio(); startDemo() }} onCamera={() => { toStudio(); startCamera() }} />
+      <Hero onDemo={() => { toStudio(); startDemo() }} onCamera={() => { toStudio(); switchSource('camera') }} />
 
       <main>
         <section id="studio" className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pb-10 pt-24 sm:px-8">
@@ -255,7 +267,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                       { value: 'demo', label: <><Sparkles className="h-4 w-4" />Demo</> },
                       { value: 'images', label: <><Images className="h-4 w-4" />Images</> },
                       { value: 'video', label: <><Film className="h-4 w-4" />Video</> },
-                      { value: 'camera', label: <><Camera className="h-4 w-4" />Camera</> },
+                      { value: 'camera', label: <><Microscope className="h-4 w-4" /><span className="sm:hidden">Scope</span><span className="max-sm:hidden">Microscope</span></> },
                     ]} />
                   </div>
                   <div className="flex flex-1 items-center gap-2 max-sm:flex-wrap">
@@ -277,7 +289,13 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                     )}
                     {source === 'camera' && (running
                       ? <Button onClick={stop}><Pause className="h-4 w-4" />Stop camera</Button>
-                      : <Button variant="primary" onClick={startCamera}><Camera className="h-4 w-4" />Start camera</Button>)}
+                      : <Button variant="primary" onClick={() => startCamera()}><Camera className="h-4 w-4" />Start camera</Button>)}
+                    {source === 'camera' && cams.length > 1 && (
+                      <select aria-label="Camera" value={camId} onChange={(e) => { setCamId(e.target.value); if (runningRef.current) startCamera(e.target.value) }}
+                        className="max-w-[13rem] truncate rounded-full border border-white/10 bg-white/5 px-3 py-2.5 text-xs text-slate-200 outline-none focus:border-teal-300/50">
+                        {cams.map((c, i) => <option key={c.deviceId} value={c.deviceId} className="bg-slate-900">{c.label || `Camera ${i + 1}`}</option>)}
+                      </select>
+                    )}
                     <div className="ml-auto flex items-center gap-2 font-mono text-[11px] text-slate-300">
                       {backend && <span className="max-xl:hidden"><Chip icon={<Zap className="h-3 w-3 text-teal-300" />}>{backend}</Chip></span>}
                       {t && <Chip icon={<Gauge className="h-3 w-3 text-sky-300" />}>{t.total.toFixed(0)} ms</Chip>}
@@ -306,12 +324,18 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                     )}
                     <p className="mt-3 px-1 text-xs text-slate-500">
                       {notice ? <span className="text-amber-300">{notice}</span> : {
-                        demo: 'Sample frames from the PolyS dataset, played like a live feed.',
+                        demo: running || shown?.source.startsWith('demo') ? `Sample frame from the PolyS dataset. ${demoNote}` : 'Sample frames from the PolyS dataset, played like a live feed.',
                         images: 'Choose one or more images, or drop them anywhere on the page.',
                         video: 'The video plays in real time; every frame the model keeps up with is analysed.',
-                        camera: 'A microscope camera or webcam. Frames are analysed as fast as this device allows.',
+                        camera: 'For a camera mounted on a microscope. A webcam pointed at a room or at everyday objects will not give meaningful results.',
                       }[source]}
                     </p>
+                    {source !== 'demo' && s.umPerPx === config.models[s.modelKey].um_per_px && (
+                      <p className="mt-1.5 px-1 text-xs text-amber-200/80">
+                        Sizes use the scale of the PolyS microscope ({s.umPerPx} µm/px). For another microscope,{' '}
+                        <button type="button" onClick={() => setDrawer(true)} className="underline underline-offset-2 hover:text-amber-100">set µm per pixel in Settings</button>, or the sizes will be wrong.
+                      </p>
+                    )}
                   </div>
 
                   {/* read-outs */}
@@ -438,7 +462,7 @@ function Placeholder({ ready, progress, onDemo }: { ready: boolean; progress: nu
         <>
           <div>
             <p className="font-display text-xl font-medium text-white">Ready when you are</p>
-            <p className="mt-1.5 max-w-sm text-sm text-slate-400">Start the demo stream, drop images or a video anywhere, or switch to your camera.</p>
+            <p className="mt-1.5 max-w-sm text-sm text-slate-400">Start the demo stream, drop images or a video anywhere, or connect a microscope camera.</p>
           </div>
           <Button variant="primary" onClick={onDemo}><Play className="h-4 w-4 fill-current" />Start demo stream</Button>
         </>

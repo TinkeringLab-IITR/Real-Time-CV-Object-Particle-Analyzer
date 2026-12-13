@@ -83,6 +83,16 @@ const ROBUST: [string, number, number][] = [
   ['Motion blur 11 px', 0.946, 0.93],
 ]
 
+// Limits documented in notebook 13 (counting, border, large beads) and found in use (image type, scale)
+const LIMITS: [string, string][] = [
+  ['Microscope images only', 'The model was trained on dark, sharp spheres on a bright field. On everyday photos or a webcam scene it misses real objects and reports false ones.'],
+  ['Sharp particles only', 'Out-of-focus particles are ignored on purpose, so the particle count is a count of measured particles, not a concentration.'],
+  ['Particles at the frame border', 'Particles cut by the border, or within a few pixels of it, are skipped. On the test frames this is the main reason the count ran 9% low (345 of 380).'],
+  ['Large particles', 'At this magnification a 500 µm bead fills most of the frame height and rarely fits in view, so few are measured.'],
+  ['Scale', 'Microns per pixel belong to one microscope and magnification. Sizes from another setup are wrong until it is calibrated with particles of known size.'],
+  ['Video and live view', 'A particle is measured again in every frame it appears in. The distribution is still valid; the count is not a number of distinct particles.'],
+]
+
 interface Props {
   config: AppConfig
   analyze: (key: string, img: ImageData, p: FrameParams) => Promise<FrameResult>
@@ -160,6 +170,18 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
             </div>
             <div className="min-w-0 flex-1"><SelfTest config={config} analyze={analyze} ensureModel={ensureModel} /></div>
           </div>
+        </div>
+      </Reveal>
+
+      <Reveal>
+        <div className="glass mt-4 rounded-3xl p-7">
+          <h3 className="font-display text-xl font-medium text-white">Where it stops</h3>
+          <p className="mt-1.5 max-w-2xl text-sm text-slate-400">Limits found while testing. They apply to every number on this page.</p>
+          <ul className="mt-6 grid gap-x-10 gap-y-5 text-sm leading-relaxed text-slate-400 md:grid-cols-2">
+            {LIMITS.map(([head, text]) => (
+              <li key={head} className="border-l border-white/10 pl-4"><span className="block font-medium text-slate-200">{head}</span>{text}</li>
+            ))}
+          </ul>
         </div>
       </Reveal>
     </section>

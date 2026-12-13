@@ -16,7 +16,7 @@ export interface ModelInfo {
   test_F1: number
 }
 
-export interface SampleInfo { file: string; nominal_um: number; folder: string }
+export interface SampleInfo { file: string; nominal_um: number; folder: string; note?: string }
 
 export interface AppConfig {
   models: Record<string, ModelInfo>

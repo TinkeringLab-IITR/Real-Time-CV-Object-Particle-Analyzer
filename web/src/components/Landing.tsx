@@ -65,14 +65,14 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
 
         <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 1.05 }}
           className="mt-7 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-          Point ParticleScope at microscope images, a video or a live camera. A fine-tuned segmentation model outlines each particle,
+          Point ParticleScope at microscope images, a video or a live microscope camera. A fine-tuned segmentation model outlines each particle,
           sizes it in microns and builds the size distribution as frames arrive — entirely in your browser.
         </motion.p>
 
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 1.2 }}
           className="mt-9 flex flex-wrap items-center gap-3">
           <Magnetic><Button variant="primary" size="lg" onClick={onDemo}><Play className="h-4 w-4 fill-current" />Start live demo</Button></Magnetic>
-          <Magnetic><Button size="lg" onClick={onCamera}><Camera className="h-4 w-4" />Use my camera</Button></Magnetic>
+          <Magnetic><Button size="lg" onClick={onCamera}><Camera className="h-4 w-4" />Use a microscope camera</Button></Magnetic>
         </motion.div>
 
         <motion.dl initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 1.5 }}
