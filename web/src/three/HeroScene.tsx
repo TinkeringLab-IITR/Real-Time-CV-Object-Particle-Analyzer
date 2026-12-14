@@ -34,7 +34,7 @@ function makeBeads(n: number): Bead[] {
   })
 }
 
-const DIM = new THREE.Color('#22335c')
+const DIM = new THREE.Color('#3d4f84')
 const focalZ = (t: number) => Z_FAR + (Z_NEAR - Z_FAR) * (0.5 - 0.5 * Math.cos(t * 0.42))
 
 function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObject<{ x: number; y: number }>; small: boolean }) {
@@ -99,7 +99,7 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
       <instancedMesh ref={mesh} args={[undefined, undefined, beads.length]} frustumCulled={false}>
         <sphereGeometry args={[1, 28, 18]} />
         {/* standard material: the physical one (clearcoat + iridescence) cost several times more per pixel */}
-        <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0.25} envMapIntensity={1.9} />
+        <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0.25} envMapIntensity={2.3} />
       </instancedMesh>
       <instancedMesh ref={glow} args={[undefined, undefined, beads.length]} frustumCulled={false} renderOrder={2}>
         <planeGeometry args={[1, 1]} />
@@ -167,7 +167,7 @@ export default function HeroScene() {
       <Canvas dpr={[1, 1.25]} camera={{ position: [0, 0, small ? 17 : 11], fov: 38, near: 0.1, far: 60 }}
         gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }} frameloop={still ? 'demand' : active ? 'always' : 'never'}>
         <fog attach="fog" args={['#04060c', small ? 14 : 8.5, small ? 31 : 24]} />
-        <ambientLight intensity={0.25} />
+        <ambientLight intensity={0.45} />
         <Environment resolution={128}>
           {/* broad, soft light walls: gradients on the beads instead of hard reflected shapes */}
           <Lightformer form="circle" intensity={2.2} color="#5eead4" position={[-9, 5, 6]} scale={16} target={[0, 0, 0]} />

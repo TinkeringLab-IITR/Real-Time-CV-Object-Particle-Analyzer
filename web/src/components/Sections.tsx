@@ -14,7 +14,7 @@ export function SectionTitle({ eyebrow, title, accent, sub }: { eyebrow: string;
       <h2 className="mt-5 font-display text-4xl font-medium leading-[1.02] tracking-[-0.035em] text-white sm:text-6xl">
         {title} {accent && <span className="font-serif font-normal italic tracking-[-0.01em] text-aurora">{accent}</span>}
       </h2>
-      {sub && <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">{sub}</p>}
+      {sub && <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">{sub}</p>}
     </Reveal>
   )
 }
@@ -42,9 +42,9 @@ export function HowItWorks() {
                   <s.icon className="h-5 w-5" />
                 </span>
                 <h3 className="font-display text-xl font-medium text-white">{s.title}</h3>
-                <span className="ml-auto font-display text-3xl font-medium tabular-nums text-white/10">0{i + 1}</span>
+                <span className="ml-auto font-display text-3xl font-medium tabular-nums text-white/25">0{i + 1}</span>
               </div>
-              <p className="mt-4 text-[15px] leading-relaxed text-slate-400">{s.text}</p>
+              <p className="mt-4 text-[15px] leading-relaxed text-slate-300">{s.text}</p>
             </Spotlight>
           </Reveal>
         ))}
@@ -59,14 +59,14 @@ function Bar({ label, value, max = 1, min = 0, tone, note, sub, delay = 0 }: { l
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-        <span className="text-slate-300">{label}{note && <span className="ml-2 text-xs text-slate-500">{note}</span>}</span>
+        <span className="text-slate-300">{label}{note && <span className="ml-2 text-xs text-slate-400">{note}</span>}</span>
         <span className="font-mono text-slate-100">{value.toFixed(3)}</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
         <motion.div initial={{ width: 0 }} whileInView={{ width: w }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 1.4, delay, ease: EASE }}
           className={`h-full rounded-full ${fill}`} />
       </div>
-      {sub && <p className="mt-1.5 text-xs text-slate-500">{sub}</p>}
+      {sub && <p className="mt-1.5 text-xs text-slate-400">{sub}</p>}
     </div>
   )
 }
@@ -106,14 +106,14 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
       <div className="mt-14 grid gap-4 lg:grid-cols-3">
         {[
           { v: <CountUp to={r.test_F1} decimals={3} />, t: 'F1 on the held-out test split', d: '380 measurable beads in 258 frames. Precision 0.994, recall 0.903.' },
-          { v: <><span className="text-slate-500">≤ </span><CountUp to={2.6} decimals={1} suffix=" %" /></>, t: 'Median diameter error', d: '150 µm beads −0.3 %, 300 µm +2.6 %, 400 µm +1.3 % on test frames.' },
+          { v: <><span className="text-slate-400">≤ </span><CountUp to={2.6} decimals={1} suffix=" %" /></>, t: 'Median diameter error', d: '150 µm beads −0.3 %, 300 µm +2.6 %, 400 µm +1.3 % on test frames.' },
           { v: <><CountUp to={61} suffix=" %" prefix="+" /></>, t: 'More particles found than classical CV', d: 'Finds 343 of the 380 test beads. A tuned OpenCV threshold-and-watershed pipeline finds 213.' },
         ].map((c, i) => (
           <Reveal key={i} delay={i * 0.1}>
             <Spotlight tilt className="h-full rounded-3xl p-7">
               <div className="font-display text-5xl font-medium tracking-tight text-white sm:text-6xl">{c.v}</div>
               <div className="mt-4 text-sm font-medium text-slate-200">{c.t}</div>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{c.d}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{c.d}</p>
             </Spotlight>
           </Reveal>
         ))}
@@ -123,19 +123,19 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
         <Reveal>
           <Spotlight className="h-full rounded-3xl p-7">
             <h3 className="font-display text-xl font-medium text-white">Three detectors, same test frames</h3>
-            <p className="mt-1.5 text-sm text-slate-400">A particle counts as found when its mask overlaps the annotation by IoU ≥ 0.5.</p>
+            <p className="mt-1.5 text-sm text-slate-300">A particle counts as found when its mask overlaps the annotation by IoU ≥ 0.5.</p>
             <div className="mt-6 space-y-5">
               <Bar label="Robust model" note="default" value={r.test_F1} tone="aurora" sub="Finds 343 of the 380 annotated beads; 2 detections have no annotation." />
               <Bar label="Lab model" value={l.test_F1} tone="violet" delay={0.1} sub="Finds 332 of 380; 2 detections have no annotation." />
               <Bar label="Classical OpenCV pipeline" value={0.703} tone="muted" delay={0.2} sub="Threshold, focus filter and watershed. Finds 213 of 380; 13 detections have no annotation." />
             </div>
-            <p className="mt-6 text-xs leading-relaxed text-slate-500">F1 combines how many beads are found with how many detections are correct. The test folders were kept apart until the settings were fixed.</p>
+            <p className="mt-6 text-xs leading-relaxed text-slate-400">F1 combines how many beads are found with how many detections are correct. The test folders were kept apart until the settings were fixed.</p>
           </Spotlight>
         </Reveal>
         <Reveal delay={0.1}>
           <Spotlight className="h-full rounded-3xl p-7">
             <h3 className="font-display text-xl font-medium text-white">When the lighting changes</h3>
-            <p className="mt-1.5 text-sm text-slate-400">Validation F1 on distorted copies of real frames. <span className="text-teal-200">Robust</span> against <span className="text-violet-300">Lab</span>.</p>
+            <p className="mt-1.5 text-sm text-slate-300">Validation F1 on distorted copies of real frames. <span className="text-teal-200">Robust</span> against <span className="text-violet-300">Lab</span>.</p>
             <div className="mt-6 space-y-3.5">
               {ROBUST.map(([name, lab, rob], i) => (
                 <div key={name} className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-3 text-sm">
@@ -148,11 +148,11 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
                       </div>
                     ))}
                   </div>
-                  <span className="font-mono text-xs leading-4 text-slate-400"><span className="text-slate-100">{rob.toFixed(3)}</span><br />{lab.toFixed(3)}</span>
+                  <span className="font-mono text-xs leading-4 text-slate-300"><span className="text-slate-100">{rob.toFixed(3)}</span><br />{lab.toFixed(3)}</span>
                 </div>
               ))}
             </div>
-            <p className="mt-5 text-xs text-slate-500">Bars start at 0.80. The lab model is slightly ahead on clean and motion-blurred frames; the robust model holds up when exposure or contrast shifts.</p>
+            <p className="mt-5 text-xs text-slate-400">Bars start at 0.80. The lab model is slightly ahead on clean and motion-blurred frames; the robust model holds up when exposure or contrast shifts.</p>
           </Spotlight>
         </Reveal>
       </div>
@@ -163,7 +163,7 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
             <div className="max-w-2xl">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><ShieldCheck className="h-5 w-5" /></span>
               <h3 className="mt-4 font-display text-xl font-medium text-white">Check it on your own device</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
                 Runs the {config.samples.length} sample frames through both models in this tab and compares every measured particle with the Python reference. Takes a few seconds.
               </p>
             </div>
@@ -175,8 +175,8 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
       <Reveal>
         <div className="glass mt-4 rounded-3xl p-7">
           <h3 className="font-display text-xl font-medium text-white">Where it stops</h3>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-400">Limits found while testing. They apply to every number on this page.</p>
-          <ul className="mt-6 grid gap-x-10 gap-y-5 text-sm leading-relaxed text-slate-400 md:grid-cols-2">
+          <p className="mt-1.5 max-w-2xl text-sm text-slate-300">Limits found while testing. They apply to every number on this page.</p>
+          <ul className="mt-6 grid gap-x-10 gap-y-5 text-sm leading-relaxed text-slate-300 md:grid-cols-2">
             {LIMITS.map(([head, text]) => (
               <li key={head} className="border-l border-white/10 pl-4"><span className="block font-medium text-slate-200">{head}</span>{text}</li>
             ))}
@@ -196,9 +196,9 @@ export function Footer({ config }: { config: AppConfig }) {
             <span className="grid h-8 w-8 place-items-center rounded-full bg-aurora text-slate-950"><Microscope className="h-4 w-4" /></span>
             <span className="font-display text-[15px] font-semibold text-white">ParticleScope</span>
           </div>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">Real-time particle segmentation and size analysis in the browser. Built for the Tinkering Lab IITR Winter Projects 2026.</p>
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">Real-time particle segmentation and size analysis in the browser. Built for the Tinkering Lab IITR Winter Projects 2026.</p>
         </div>
-        <ul className="grid gap-x-8 gap-y-3 text-sm leading-relaxed text-slate-400 sm:grid-cols-2">
+        <ul className="grid gap-x-8 gap-y-3 text-sm leading-relaxed text-slate-300 sm:grid-cols-2">
           <li><span className="text-slate-200">Data.</span> {config.dataset}: polystyrene microspheres, 150–500 µm. The demo frames come from this dataset.</li>
           <li><span className="text-slate-200">Model.</span> YOLOv8n-seg (Ultralytics, AGPL-3.0), fine-tuned for this project. Inference with ONNX Runtime Web.</li>
           <li><span className="text-slate-200">Privacy.</span> Images, video and camera frames are processed in this browser tab and never sent anywhere.</li>

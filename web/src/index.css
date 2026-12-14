@@ -47,8 +47,8 @@ body {
 /* Frosted glass panel with a hairline highlight on the top edge */
 @utility glass {
   /* no backdrop-filter: blurring behind ~20 cards on every frame made scrolling lag */
-  background: linear-gradient(180deg, rgb(22 28 44 / 0.82), rgb(12 16 28 / 0.78));
-  border: 1px solid rgb(255 255 255 / 0.08);
+  background: linear-gradient(180deg, rgb(30 37 58 / 0.88), rgb(16 21 37 / 0.84));
+  border: 1px solid rgb(255 255 255 / 0.12);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 20px 60px -20px rgb(0 0 0 / 0.6);
 }
 
@@ -101,7 +101,7 @@ body {
 
 /* Fine dot grid that fades out towards the edges */
 @utility dot-grid {
-  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(255 255 255 / 0.13) 1px, transparent 1px);
   background-size: 28px 28px;
   mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 75%);
 }
