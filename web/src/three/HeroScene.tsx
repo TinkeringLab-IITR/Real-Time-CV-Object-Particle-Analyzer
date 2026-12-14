@@ -34,7 +34,7 @@ function makeBeads(n: number): Bead[] {
   })
 }
 
-const DIM = new THREE.Color('#22335c')
+const DIM = new THREE.Color('#3b4fa0')
 const focalZ = (t: number) => Z_FAR + (Z_NEAR - Z_FAR) * (0.5 - 0.5 * Math.cos(t * 0.42))
 
 function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObject<{ x: number; y: number }>; small: boolean }) {
@@ -70,9 +70,9 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
       heat[i] += (target - heat[i]) * Math.min(1, dt * (target > heat[i] ? 9 : 1.6))     // light up fast, fade slowly
       const h = heat[i]
       dummy.position.set(x, y, b.z); dummy.scale.setScalar(b.r * (1 + 0.1 * h)); dummy.updateMatrix()
-      m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.copy(DIM).lerp(b.color, h))
+      m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.copy(DIM).lerp(b.color, 0.35 + 0.65 * h))      // out of focus: muted, but still in its size colour
       dummy.scale.setScalar(b.r * 4.2 * h + 0.0001); dummy.updateMatrix()
-      gl.setMatrixAt(i, dummy.matrix); gl.setColorAt(i, col.copy(b.color).multiplyScalar(0.8 * h))
+      gl.setMatrixAt(i, dummy.matrix); gl.setColorAt(i, col.copy(b.color).multiplyScalar(1.0 * h))
     }
     m.instanceMatrix.needsUpdate = true; gl.instanceMatrix.needsUpdate = true
     if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -99,7 +99,7 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
       <instancedMesh ref={mesh} args={[undefined, undefined, beads.length]} frustumCulled={false}>
         <sphereGeometry args={[1, 28, 18]} />
         {/* standard material: the physical one (clearcoat + iridescence) cost several times more per pixel */}
-        <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0.25} envMapIntensity={1.9} />
+        <meshStandardMaterial color="#ffffff" roughness={0.3} metalness={0.25} envMapIntensity={2.5} />
       </instancedMesh>
       <instancedMesh ref={glow} args={[undefined, undefined, beads.length]} frustumCulled={false} renderOrder={2}>
         <planeGeometry args={[1, 1]} />
@@ -166,14 +166,14 @@ export default function HeroScene() {
     <div ref={wrap} aria-hidden className="absolute inset-0 animate-[fade-in_1.8s_ease-out_both]">
       <Canvas dpr={[1, 1.25]} camera={{ position: [0, 0, small ? 17 : 11], fov: 38, near: 0.1, far: 60 }}
         gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }} frameloop={still ? 'demand' : active ? 'always' : 'never'}>
-        <fog attach="fog" args={['#04060c', small ? 14 : 8.5, small ? 31 : 24]} />
-        <ambientLight intensity={0.25} />
+        <fog attach="fog" args={['#050818', small ? 14 : 8.5, small ? 31 : 24]} />
+        <ambientLight intensity={0.5} />
         <Environment resolution={128}>
           {/* broad, soft light walls: gradients on the beads instead of hard reflected shapes */}
           <Lightformer form="circle" intensity={2.2} color="#5eead4" position={[-9, 5, 6]} scale={16} target={[0, 0, 0]} />
-          <Lightformer form="circle" intensity={2.4} color="#a78bfa" position={[9, -4, 6]} scale={16} target={[0, 0, 0]} />
+          <Lightformer form="circle" intensity={3} color="#c084fc" position={[9, -4, 6]} scale={16} target={[0, 0, 0]} />
           <Lightformer form="circle" intensity={1.6} color="#e0f2fe" position={[0, 10, 2]} scale={14} target={[0, 0, 0]} />
-          <Lightformer form="circle" intensity={1.2} color="#38bdf8" position={[0, -10, -4]} scale={14} target={[0, 0, 0]} />
+          <Lightformer form="circle" intensity={1.8} color="#f0abfc" position={[0, -10, -4]} scale={14} target={[0, 0, 0]} />
         </Environment>
         <Beads beads={beads} pointer={pointer} small={small} />
       </Canvas>

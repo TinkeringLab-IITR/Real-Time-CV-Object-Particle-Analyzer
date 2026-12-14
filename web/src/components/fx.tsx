@@ -85,11 +85,12 @@ export function Magnetic({ children, strength = 0.25, className }: { children: R
 }
 
 /** Glass card with a cursor-following glow and a slight 3D tilt. */
-export function Spotlight({ children, className = '', tilt = false }: { children: ReactNode; className?: string; tilt?: boolean }) {
+export function Spotlight({ children, className = '', tilt = false, accent }: { children: ReactNode; className?: string; tilt?: boolean; accent?: string }) {
   const reduce = useReducedMotion()
   const rx = useSpring(0, { stiffness: 150, damping: 18 }), ry = useSpring(0, { stiffness: 150, damping: 18 })
   return (
-    <motion.div className={`glass spotlight ${className}`} style={tilt ? { rotateX: rx, rotateY: ry, transformPerspective: 900 } : undefined}
+    <motion.div className={`glass spotlight ${accent ? 'accent' : ''} ${className}`}
+      style={{ ...(tilt ? { rotateX: rx, rotateY: ry, transformPerspective: 900 } : {}), ...(accent ? { ['--c' as string]: accent } : {}) }}
       onMouseMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
         const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height
@@ -106,9 +107,10 @@ export function Spotlight({ children, className = '', tilt = false }: { children
 export function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-ink">
-      <div className="absolute -left-[20%] -top-[30%] h-[70vmax] w-[70vmax] rounded-full bg-[radial-gradient(closest-side,rgba(45,212,191,0.13),transparent)]" />
-      <div className="absolute -right-[25%] top-[20%] h-[75vmax] w-[75vmax] rounded-full bg-[radial-gradient(closest-side,rgba(139,92,246,0.13),transparent)]" />
-      <div className="absolute -bottom-[40%] left-[20%] h-[60vmax] w-[60vmax] rounded-full bg-[radial-gradient(closest-side,rgba(56,189,248,0.09),transparent)]" />
+      <div className="absolute -left-[20%] -top-[30%] h-[70vmax] w-[70vmax] rounded-full bg-[radial-gradient(closest-side,rgba(45,212,191,0.30),transparent)]" />
+      <div className="absolute -right-[25%] top-[20%] h-[75vmax] w-[75vmax] rounded-full bg-[radial-gradient(closest-side,rgba(139,92,246,0.32),transparent)]" />
+      <div className="absolute -bottom-[40%] left-[20%] h-[60vmax] w-[60vmax] rounded-full bg-[radial-gradient(closest-side,rgba(56,189,248,0.24),transparent)]" />
+      <div className="absolute -left-[15%] top-[55%] h-[45vmax] w-[45vmax] rounded-full bg-[radial-gradient(closest-side,rgba(236,72,153,0.16),transparent)]" />
       <div className="dot-grid absolute inset-0" />
       <div className="grain absolute inset-0" />
     </div>
