@@ -40,7 +40,7 @@ export default function App() {
     return (
       <>
         <Backdrop />
-        <p className="mx-auto mt-40 max-w-md px-6 text-center text-ink-2">The app could not load its settings. Check the connection and reload the page.</p>
+        <p className="mx-auto mt-40 max-w-md px-6 text-center text-slate-300">The app could not load its settings. Check the connection and reload the page.</p>
       </>
     )
   }
@@ -302,16 +302,16 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
             <SectionTitle eyebrow="The studio" title="Point it at" accent="particles." sub="Pick a source and watch. Masks, sizes and the distribution appear as each frame is analysed." />
           </div>
 
-          {error && <div className="mx-auto mt-6 max-w-6xl rounded-2xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad">{error}</div>}
+          {error && <div className="mx-auto mt-6 max-w-6xl rounded-2xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
           {gpuNote && (
-            <div className="mx-auto mt-6 max-w-6xl rounded-2xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+            <div className="mx-auto mt-6 max-w-6xl rounded-2xl border border-amber-300/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
               Running on the CPU (WebAssembly), which is slower. WebGPU could not be used: <span className="font-mono text-xs">{gpuNote}</span>
             </div>
           )}
 
           <Reveal className="mt-12">
-            <div id="instrument" data-live={running} className="live-frame scroll-mt-20 rounded-2xl">
-              <div className="card rounded-2xl p-3 sm:p-4">
+            <div id="instrument" data-live={running} className="glow-border scroll-mt-20 rounded-[32px]">
+              <div className="glass rounded-[32px] p-3 sm:p-4">
                 {/* source dock */}
                 <div className="flex flex-col gap-3 pb-3 sm:pb-4 lg:flex-row lg:items-center">
                   <div className="w-full lg:w-[400px] lg:shrink-0 xl:w-[460px]">
@@ -344,14 +344,14 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                       : <Button variant="primary" onClick={() => startCamera()}><Camera className="h-4 w-4" />Start camera</Button>)}
                     {source === 'camera' && cams.length > 1 && (
                       <select aria-label="Camera" value={camId} onChange={(e) => { setCamId(e.target.value); if (runningRef.current) startCamera(e.target.value) }}
-                        className="max-w-[13rem] truncate rounded-full border border-line bg-ink/[0.04] px-3 py-2.5 text-xs text-ink outline-none focus:border-accent">
-                        {cams.map((c, i) => <option key={c.deviceId} value={c.deviceId} className="bg-sunk">{c.label || `Camera ${i + 1}`}</option>)}
+                        className="max-w-[13rem] truncate rounded-full border border-white/10 bg-white/5 px-3 py-2.5 text-xs text-slate-200 outline-none focus:border-teal-300/50">
+                        {cams.map((c, i) => <option key={c.deviceId} value={c.deviceId} className="bg-slate-900">{c.label || `Camera ${i + 1}`}</option>)}
                       </select>
                     )}
-                    <div className="ml-auto flex items-center gap-2 font-mono text-[11px] text-ink-2">
-                      {backend && <span className="max-xl:hidden"><Chip icon={<Zap className="h-3 w-3 text-accent" />}>{backend}</Chip></span>}
-                      {t && <Chip icon={<Gauge className="h-3 w-3 text-accent" />}>{t.total.toFixed(0)} ms</Chip>}
-                      {running && fps > 0 && <Chip icon={<Activity className="h-3 w-3 text-ink-2" />}>{fps.toFixed(1)} fps</Chip>}
+                    <div className="ml-auto flex items-center gap-2 font-mono text-[11px] text-slate-300">
+                      {backend && <span className="max-xl:hidden"><Chip icon={<Zap className="h-3 w-3 text-teal-300" />}>{backend}</Chip></span>}
+                      {t && <Chip icon={<Gauge className="h-3 w-3 text-sky-300" />}>{t.total.toFixed(0)} ms</Chip>}
+                      {running && fps > 0 && <Chip icon={<Activity className="h-3 w-3 text-violet-300" />}>{fps.toFixed(1)} fps</Chip>}
                       <Button size="sm" onClick={() => setDrawer(true)} title="Model, threshold, calibration"><Settings2 className="h-3.5 w-3.5" />Settings</Button>
                     </div>
                   </div>
@@ -363,19 +363,19 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                       showMasks={s.showMasks} showLabels={s.showLabels} hovered={hovered} onHover={setHovered} busy={busy} live={running && source !== 'images'}
                       placeholder={<Placeholder ready={ready} progress={model?.progress ?? 0} onDemo={startDemo} />} />
                     <video ref={videoRef} muted playsInline controls={source === 'video'}
-                      className={`mt-3 max-h-36 rounded-2xl border border-line ${(source === 'video' && videoName) || (source === 'camera' && running) ? '' : 'hidden'}`} />
+                      className={`mt-3 max-h-36 rounded-2xl border border-white/10 ${(source === 'video' && videoName) || (source === 'camera' && running) ? '' : 'hidden'}`} />
                     {source === 'images' && files.length > 0 && (
                       <div className="mt-3 flex max-h-24 flex-wrap gap-1.5 overflow-auto">
                         {files.map((f, i) => (
                           <button key={i} type="button" onClick={() => showImage(f.file)}
-                            className="rounded-full border border-line bg-ink/[0.04] px-3 py-1 font-mono text-[11px] text-ink-2 transition hover:border-accent/50 hover:bg-ink/[0.08]">
-                            {f.file.name} <span className="text-accent">· {f.count}</span>
+                            className="rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-[11px] text-slate-300 transition hover:border-teal-300/40 hover:bg-white/10">
+                            {f.file.name} <span className="text-teal-300">· {f.count}</span>
                           </button>
                         ))}
                       </div>
                     )}
-                    <p className="mt-3 px-1 text-[13px] leading-relaxed text-ink-2" aria-live="polite">
-                      {notice ? <span className="text-warn">{notice}</span> : {
+                    <p className="mt-3 px-1 text-[13px] leading-relaxed text-slate-400" aria-live="polite">
+                      {notice ? <span className="text-amber-300">{notice}</span> : {
                         demo: running || shown?.source.startsWith('demo') ? `Sample frame from the PolyS dataset. ${demoNote}` : 'Sample frames from the PolyS dataset, played like a live feed.',
                         images: 'Choose one or more images, or drop them anywhere on the page.',
                         video: 'The video plays in real time; every frame the model keeps up with is analysed.',
@@ -383,9 +383,9 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                       }[source]}
                     </p>
                     {source !== 'demo' && s.umPerPx === config.models[s.modelKey].um_per_px && (
-                      <p className="mt-1.5 px-1 text-[13px] leading-relaxed text-warn">
+                      <p className="mt-1.5 px-1 text-[13px] leading-relaxed text-amber-200/80">
                         Sizes use the scale of the PolyS microscope ({s.umPerPx} µm/px). For another microscope,{' '}
-                        <button type="button" onClick={() => setDrawer(true)} className="underline underline-offset-2 hover:text-ink">set µm per pixel in Settings</button>, or the sizes will be wrong.
+                        <button type="button" onClick={() => setDrawer(true)} className="underline underline-offset-2 hover:text-amber-100">set µm per pixel in Settings</button>, or the sizes will be wrong.
                       </p>
                     )}
                   </div>
@@ -417,12 +417,12 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
         {drawer && (
           <>
             <motion.div key="veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)}
-              className="fixed inset-0 z-50 bg-ink/35 backdrop-blur-sm" />
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
             <motion.aside key="drawer" role="dialog" aria-modal="true" aria-label="Settings" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-y-auto border-l border-line bg-paper-2 p-5 backdrop-blur-2xl">
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-md overflow-y-auto border-l border-white/10 bg-ink-2/95 p-5 backdrop-blur-2xl">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-xl text-ink">Settings</h2>
-                <button type="button" autoFocus aria-label="Close settings" onClick={() => setDrawer(false)} className="grid h-9 w-9 place-items-center rounded-full border border-line bg-ink/[0.04] text-ink-2 hover:bg-ink/[0.08]"><X className="h-4 w-4" /></button>
+                <h2 className="font-display text-xl font-medium text-white">Settings</h2>
+                <button type="button" autoFocus aria-label="Close settings" onClick={() => setDrawer(false)} className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"><X className="h-4 w-4" /></button>
               </div>
               <SettingsPanel config={config} s={s} set={set} medianPx={medianPx} nMeasured={session.length} />
             </motion.aside>
@@ -434,12 +434,12 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
 }
 
 function Chip({ children, icon }: { children: React.ReactNode; icon?: React.ReactNode }) {
-  return <span className="hidden items-center gap-1.5 rounded-full border border-line bg-ink/[0.04] px-2.5 py-1.5 sm:inline-flex">{icon}{children}</span>
+  return <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 sm:inline-flex">{icon}{children}</span>
 }
 
 function FilePick({ accept, multiple, onPick, children }: { accept: string; multiple?: boolean; onPick: (f: File[]) => void; children: React.ReactNode }) {
   return (
-    <label className="bg-accent inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-ink">
+    <label className="bg-aurora inline-flex cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-[0_8px_30px_-6px_rgba(56,189,248,0.55)] transition hover:brightness-110">
       {children}
       <input type="file" accept={accept} multiple={multiple} className="hidden"
         onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) onPick(l) }} />
@@ -451,23 +451,23 @@ function Placeholder({ ready, progress, onDemo }: { ready: boolean; progress: nu
   return (
     <div className="flex flex-col items-center gap-5 px-6 text-center">
       <div className="relative grid h-20 w-20 place-items-center">
-        <span className="absolute inset-0 animate-pulse-ring rounded-full border border-accent/50" />
-        <span className="absolute inset-0 animate-pulse-ring rounded-full border border-accent/40 [animation-delay:1.2s]" />
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-accent text-white"><Play className="h-5 w-5 fill-current" /></span>
+        <span className="absolute inset-0 animate-pulse-ring rounded-full border border-teal-300/50" />
+        <span className="absolute inset-0 animate-pulse-ring rounded-full border border-teal-300/40 [animation-delay:1.2s]" />
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-aurora text-slate-950"><Play className="h-5 w-5 fill-current" /></span>
       </div>
       {ready ? (
         <>
           <div>
-            <p className="font-display text-xl text-ink">Ready when you are</p>
-            <p className="mt-1.5 max-w-sm text-sm text-ink-2">Start the demo stream, drop images or a video anywhere, or connect a microscope camera.</p>
+            <p className="font-display text-xl font-medium text-white">Ready when you are</p>
+            <p className="mt-1.5 max-w-sm text-sm text-slate-400">Start the demo stream, drop images or a video anywhere, or connect a microscope camera.</p>
           </div>
           <Button variant="primary" onClick={onDemo}><Play className="h-4 w-4 fill-current" />Start demo stream</Button>
         </>
       ) : (
         <div className="w-60">
-          <p className="mb-3 text-sm text-ink-2">{progress >= 1 ? 'Preparing the model on this device…' : 'Downloading the model (13 MB, once)…'}</p>
-          <div className="h-1 overflow-hidden rounded-full bg-ink/[0.08]">
-            <div className="bg-accent h-full rounded-full transition-all duration-500" style={{ width: `${Math.round(100 * progress)}%` }} />
+          <p className="mb-3 text-sm text-slate-300">{progress >= 1 ? 'Preparing the model on this device…' : 'Downloading the model (13 MB, once)…'}</p>
+          <div className="h-1 overflow-hidden rounded-full bg-white/10">
+            <div className="bg-aurora h-full rounded-full transition-all duration-500" style={{ width: `${Math.round(100 * progress)}%` }} />
           </div>
         </div>
       )}

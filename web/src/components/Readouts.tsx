@@ -28,18 +28,18 @@ interface Props {
 export function Readouts(p: Props) {
   const { summary: s, view } = p
   return (
-    <aside className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-sunk p-4 sm:p-5">
+    <aside className="flex min-w-0 flex-col gap-3 rounded-[22px] border border-white/[0.07] bg-black/25 p-4 sm:p-5">
       <Segmented size="sm" value={view} onChange={p.onView} options={[{ value: 'session', label: 'Session' }, { value: 'frame', label: 'This frame' }]} />
 
       <div className="pt-1">
-        <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-ink-2">Median diameter · D50</div>
+        <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-400">Median diameter · D50</div>
         <div className="mt-1 flex items-baseline gap-2">
-          <LiveNumber value={s.d50} className="font-display text-7xl leading-none tracking-[-0.02em] text-ink xl:text-8xl" />
-          <span className="text-lg text-ink-3">µm</span>
+          <LiveNumber value={s.d50} className="font-display text-6xl font-medium leading-none tracking-[-0.04em] text-white xl:text-7xl" />
+          <span className="text-lg text-slate-500">µm</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-x-3 gap-y-3 border-t border-line pt-3">
+      <div className="grid grid-cols-3 gap-x-3 gap-y-3 border-t border-white/[0.07] pt-3">
         <Readout label="Particles"><LiveNumber value={s.n} decimals={0} /></Readout>
         <Readout label="D10" unit="µm"><LiveNumber value={s.d10} /></Readout>
         <Readout label="D90" unit="µm"><LiveNumber value={s.d90} /></Readout>
@@ -48,18 +48,18 @@ export function Readouts(p: Props) {
         <Readout label="SD" unit="µm">{fmt(s.sd)}</Readout>
       </div>
 
-      <div className="border-t border-line pt-3">
+      <div className="border-t border-white/[0.07] pt-3">
         <div className="mb-1 flex items-baseline justify-between gap-2">
-          <h3 className="text-[11px] font-medium uppercase tracking-[0.16em] text-ink-2">Size distribution</h3>
-          <span className="font-mono text-[10px] text-ink-3">{p.weighted ? 'edge-corrected' : 'plain counts'}</span>
+          <h3 className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-400">Size distribution</h3>
+          <span className="font-mono text-[10px] text-slate-500">{p.weighted ? 'edge-corrected' : 'plain counts'}</span>
         </div>
         <PSDChart bins={p.bins} summary={s} maxUm={p.maxUm} nominal={p.nominal} weighted={p.weighted} height={200} />
-        {p.nominal.length > 0 && <p className="text-[11px] text-ink-3">▲ nominal bead sizes of the demo frames</p>}
+        {p.nominal.length > 0 && <p className="text-[11px] text-slate-500">▲ nominal bead sizes of the demo frames</p>}
       </div>
 
       <div className="mt-auto space-y-2 pt-1">
         {p.timings && (
-          <p className="font-mono text-[11px] leading-relaxed text-ink-2">
+          <p className="font-mono text-[11px] leading-relaxed text-slate-400">
             {view === 'session' ? `${p.frames} frame${p.frames === 1 ? '' : 's'}` :`frame ${p.frameNo ?? '–'}`}{p.repeats > 0 && <> · {p.repeats} unmoved skipped</>}<br />
             prep {p.timings.pre.toFixed(0)} ms{p.denoised ? ' (denoised)' : ''} · model {p.timings.infer.toFixed(0)} ms · masks {p.timings.post.toFixed(0)} ms
           </p>
@@ -77,9 +77,9 @@ export function Readouts(p: Props) {
 function Readout({ label, unit, children }: { label: string; unit?: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-2">{label}</div>
-      <div className="mt-0.5 truncate font-mono text-[17px] font-medium tabular-nums tracking-tight text-ink">
-        {children}{unit && <span className="ml-1 font-sans text-[11px] font-normal text-ink-3">{unit}</span>}
+      <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">{label}</div>
+      <div className="mt-0.5 truncate font-display text-xl font-medium tabular-nums tracking-tight text-slate-100">
+        {children}{unit && <span className="ml-1 font-sans text-[11px] font-normal text-slate-500">{unit}</span>}
       </div>
     </div>
   )

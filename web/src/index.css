@@ -1,24 +1,13 @@
 @import "tailwindcss";
 
-/* Look: a bright-field microscope. The page has the warm grey-white of the sample images, type is ink black,
-   and there is one accent colour. No gradients and no glows; colour is kept for the data. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, sans-serif;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --color-paper: #f1efe9;      /* page */
-  --color-paper-2: #faf9f6;    /* cards */
-  --color-sunk: #e8e5dd;       /* wells: table head, inner panels */
-  --color-ink: #16181c;        /* text */
-  --color-ink-2: #4b5058;      /* secondary text */
-  --color-ink-3: #6f747d;      /* captions */
-  --color-line: rgb(22 24 28 / 0.14);
-  --color-accent: #1d3fc4;     /* cobalt */
-  --color-ok: #17734a;
-  --color-warn: #8a5200;
-  --color-bad: #b02a22;
+  --color-ink: #04060c;
+  --color-ink-2: #080c16;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -26,35 +15,44 @@
   --animate-pulse-ring: pulse-ring 2.4s var(--ease-out-expo) infinite;
 }
 
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes shimmer { to { background-position: 200% center; } }
+@keyframes rotate-angle { to { --angle: 360deg; } }
 @keyframes pulse-ring { 0% { transform: scale(0.9); opacity: 0.7; } 100% { transform: scale(2.2); opacity: 0; } }
 @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
 
 html {
-  color-scheme: light;
-  background: var(--color-paper);
+  color-scheme: dark;
+  background: var(--color-ink);
   scroll-behavior: smooth;
 }
 
 body {
-  /* no background here: it would paint over the fixed backdrop */
-  @apply font-sans text-ink antialiased;
+  /* no background here: it would paint over the fixed backdrop (aurora, grid, grain) */
+  @apply font-sans text-slate-200 antialiased;
   text-rendering: optimizeLegibility;
 }
 
-::selection { background: rgb(29 63 196 / 0.2); }
+::selection { background: rgb(94 234 212 / 0.3); }
 
 /* ---------- surfaces ---------- */
 
-/* Card: a sheet lying on the page */
-@utility card {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-line);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 14px 30px -22px rgb(22 24 28 / 0.35);
+/* Frosted glass panel with a hairline highlight on the top edge */
+@utility glass {
+  /* no backdrop-filter: blurring behind ~20 cards on every frame made scrolling lag */
+  background: linear-gradient(180deg, rgb(22 28 44 / 0.82), rgb(12 16 28 / 0.78));
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 20px 60px -20px rgb(0 0 0 / 0.6);
 }
 
-/* Card with a faint wash of the accent under the cursor (--mx / --my set by the Spotlight component) */
+/* Card that lights up under the cursor (--mx / --my set by the Spotlight component) */
 @utility spotlight {
   position: relative;
   &::before {
@@ -62,7 +60,7 @@ body {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgb(29 63 196 / 0.07), transparent 60%);
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgb(94 234 212 / 0.13), transparent 60%);
     opacity: 0;
     transition: opacity 0.4s;
     pointer-events: none;
@@ -70,23 +68,48 @@ body {
   &:hover::before { opacity: 1; }
 }
 
-/* Studio frame: its outline turns to the accent colour while frames are being analysed */
-@utility live-frame {
-  transition: box-shadow 0.3s;
-  &[data-live="true"] { box-shadow: 0 0 0 2px var(--color-accent); }
+/* Rotating gradient border (used on the studio frame) */
+@utility glow-border {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(from var(--angle), transparent 0deg, rgb(94 234 212 / 0.9) 60deg, rgb(56 189 248 / 0.6) 110deg, rgb(167 139 250 / 0.9) 160deg, transparent 220deg, transparent 360deg);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  &:hover::before, &[data-live="true"]::before { animation: rotate-angle 7s linear infinite; }
 }
 
-/* Fine dot grid, like a counting-chamber ruling, fading out towards the edges */
+/* Signature gradient text, slowly shimmering */
+@utility text-aurora {
+  background: linear-gradient(100deg, #5eead4 0%, #38bdf8 30%, #a78bfa 55%, #f0abfc 75%, #5eead4 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 7s linear infinite;
+}
+
+@utility bg-aurora {
+  background: linear-gradient(100deg, #5eead4, #38bdf8 45%, #a78bfa);
+}
+
+/* Fine dot grid that fades out towards the edges */
 @utility dot-grid {
-  background-image: radial-gradient(rgb(22 24 28 / 0.16) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
   background-size: 28px 28px;
   mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 75%);
 }
 
-/* Sensor grain */
+/* Film grain */
 .grain {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  opacity: 0.06;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.035;
 }
 
 /* ---------- controls ---------- */
@@ -96,7 +119,7 @@ input[type="range"] {
   appearance: none;
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(var(--color-accent), var(--color-accent)) 0 / var(--fill, 50%) 100% no-repeat, rgb(22 24 28 / 0.14);
+  background: linear-gradient(90deg, #5eead4, #a78bfa) 0 / var(--fill, 50%) 100% no-repeat, rgb(255 255 255 / 0.1);
   outline: none;
 }
 input[type="range"]::-webkit-slider-thumb {
@@ -104,20 +127,19 @@ input[type="range"]::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--color-accent);
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgb(22 24 28 / 0.4);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(94 234 212 / 0.25), 0 2px 8px rgb(0 0 0 / 0.5);
   cursor: grab;
   transition: box-shadow 0.2s;
 }
-input[type="range"]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 5px rgb(29 63 196 / 0.18), 0 1px 4px rgb(22 24 28 / 0.4); }
-input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; background: var(--color-accent); }
-input[type="number"]::-webkit-inner-spin-button { opacity: 0.5; }
+input[type="range"]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 7px rgb(94 234 212 / 0.25), 0 2px 8px rgb(0 0 0 / 0.5); }
+input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
+input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 
-:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid rgb(94 234 212 / 0.7); outline-offset: 2px; border-radius: 6px; }
 
 *::-webkit-scrollbar { width: 10px; height: 10px; }
-*::-webkit-scrollbar-thumb { background: rgb(22 24 28 / 0.22); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.12); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
 *::-webkit-scrollbar-track { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {

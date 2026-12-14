@@ -59,19 +59,19 @@ export function SelfTest({ config, analyze, ensureModel }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={run} disabled={state === 'running'}><FlaskConical className="h-4 w-4" />{state === 'running' ? 'Running…' : 'Run self-test'}</Button>
         {state === 'done' && (pass
-          ? <span className="flex items-center gap-1.5 text-sm text-ok"><CheckCircle2 className="h-4 w-4" /> Matches the Python reference</span>
-          : <span className="flex items-center gap-1.5 text-sm text-warn"><XCircle className="h-4 w-4" /> Differences found (see table)</span>)}
-        {state === 'error' && <span className="text-sm text-bad">Self-test could not run.</span>}
+          ? <span className="flex items-center gap-1.5 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4" /> Matches the Python reference</span>
+          : <span className="flex items-center gap-1.5 text-sm text-amber-300"><XCircle className="h-4 w-4" /> Differences found (see table)</span>)}
+        {state === 'error' && <span className="text-sm text-rose-300">Self-test could not run.</span>}
       </div>
       {rows.length > 0 && (
-        <div className="mt-3 overflow-auto rounded-xl border border-ink/[0.07]">
+        <div className="mt-3 overflow-auto rounded-xl border border-white/5">
           <table className="w-full text-xs">
-            <thead className="bg-sunk text-[10px] uppercase tracking-wider text-ink-3">
+            <thead className="bg-slate-900 text-[10px] uppercase tracking-wider text-slate-500">
               <tr>{['Frame', 'Model', 'Python', 'Browser', 'Same beads', 'Max Δ diameter'].map((h) => <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>)}</tr>
             </thead>
-            <tbody className="font-mono text-ink-2">
+            <tbody className="font-mono text-slate-300">
               {rows.map((r, i) => (
-                <tr key={i} className="border-t border-ink/[0.07]">
+                <tr key={i} className="border-t border-white/5">
                   <td className="px-3 py-1.5">{r.sample}</td><td className="px-3 py-1.5">{r.model}</td>
                   <td className="px-3 py-1.5">{r.refN}</td><td className="px-3 py-1.5">{r.appN}</td>
                   <td className="px-3 py-1.5">{r.matched}/{r.refN}</td><td className="px-3 py-1.5">{r.maxDiff.toFixed(2)}%</td>

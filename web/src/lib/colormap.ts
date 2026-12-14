@@ -1,11 +1,11 @@
 // Perceptually ordered colour scale for particle diameters (small = cool, large = warm).
-// Dark enough at both ends to read on the light page and on the grey microscope image.
 const STOPS: [number, number, number][] = [
-  [29, 63, 196],   // cobalt
-  [104, 58, 190],  // violet
-  [170, 48, 140],  // magenta
-  [214, 78, 62],   // vermilion
-  [222, 140, 22],  // ochre
+  [56, 189, 248],  // sky
+  [45, 212, 191],  // teal
+  [163, 230, 53],  // lime
+  [250, 204, 21],  // amber
+  [249, 115, 22],  // orange
+  [244, 63, 94],   // rose
 ]
 
 export function sizeColor(t: number): [number, number, number] {
