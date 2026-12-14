@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { motion, useScroll, useSpring } from 'motion/react'
 import { ArrowRight, ArrowUp, BarChart3, Binary, Camera, Cpu, Crosshair, Database, FolderGit2, Lock, Microscope, Ruler, ShieldCheck, Waves } from 'lucide-react'
 import type { AppConfig, FrameParams, FrameResult } from '../lib/types'
 import { CountUp, Reveal, Spotlight, useTilt } from './fx'
@@ -75,12 +75,17 @@ function useCurrentStep() {
 function StepsStage() {
   const { cur, refs } = useCurrentStep()
   const s = STEPS[cur]
+  const wrap = useRef<HTMLDivElement>(null)
+  const { scrollYProgress } = useScroll({ target: wrap, offset: ['start 0.5', 'end 0.5'] })
+  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 26 })
+  // bring the block that stands for step i to the middle of the window
+  const go = (i: number) => { const el = refs.current[i]; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + el.offsetHeight / 2 - window.innerHeight / 2, behavior: 'smooth' }) }
   return (
-    <div className="relative mt-14">
+    <div ref={wrap} className="relative mt-14">
       <div className="sticky top-24 h-[32rem] sm:h-[min(calc(100svh-8rem),46rem)]">
         <div className="relative h-full overflow-hidden rounded-3xl border border-white/10 bg-ink-2 shadow-[0_40px_90px_-35px_rgba(0,0,0,0.95)]">
           {STEPS.map((x, i) => (
-            <div key={x.title} className={`absolute inset-x-0 top-0 h-[58%] transition-opacity duration-700 sm:inset-0 sm:h-auto ${i === cur ? 'opacity-100' : 'opacity-0'}`}>
+            <div key={x.title} className={`absolute inset-x-0 top-0 h-[58%] transition-[opacity,scale] duration-[700ms,2400ms] ease-out sm:inset-0 sm:h-auto ${i === cur ? 'scale-100 opacity-100' : 'scale-[1.06] opacity-0'}`}>
               {x.img ? <StepMedia s={x} /> : <div className="grid h-full place-items-center p-10 sm:p-24"><MiniPsd /></div>}
             </div>
           ))}
@@ -91,11 +96,23 @@ function StepsStage() {
             <h3 className="mt-1 font-display text-2xl font-medium text-white sm:text-3xl">{s.title}</h3>
             <p className="mt-2 text-[15px] leading-relaxed text-slate-300">{s.text}</p>
           </div>
+          {/* step list: shows the current step, and a click goes to that step */}
           <ol className="absolute right-5 top-5 space-y-1.5 text-right max-sm:hidden">
             {STEPS.map((x, i) => (
-              <li key={x.title} className={`rounded-full px-3 py-1 font-mono text-[11px] transition-colors duration-500 ${i === cur ? 'bg-teal-300 text-slate-950' : 'bg-slate-950/70 text-slate-300'}`}>0{i + 1} {x.title}</li>
+              <li key={x.title}>
+                <button type="button" onClick={() => go(i)} aria-current={i === cur ? 'step' : undefined}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-1 font-mono text-[11px] transition duration-500 ${i === cur ? 'bg-teal-300 text-slate-950' : i < cur ? 'bg-slate-950/70 text-teal-200 hover:bg-slate-950' : 'bg-slate-950/70 text-slate-300 hover:bg-slate-950 hover:text-white'}`}>
+                  <x.icon className="h-3 w-3" />0{i + 1} {x.title}
+                </button>
+              </li>
             ))}
           </ol>
+          {/* phones: six dots instead of the list */}
+          <div className="absolute right-4 top-4 flex gap-1.5 rounded-full bg-slate-950/70 px-2.5 py-2 sm:hidden">
+            {STEPS.map((x, i) => <span key={x.title} className={`h-1.5 rounded-full transition-all duration-500 ${i === cur ? 'w-4 bg-teal-300' : 'w-1.5 bg-white/40'}`} />)}
+          </div>
+          {/* how far through the six steps */}
+          <motion.span aria-hidden style={{ scaleX: progress }} className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-teal-300" />
         </div>
       </div>
       {/* invisible blocks that give the section its scroll length; each stands for one step */}
