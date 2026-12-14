@@ -4,6 +4,7 @@ import { ArrowDown, Camera, Menu, Play, X } from 'lucide-react'
 import { CountUp, Magnetic, Words, useTilt } from './fx'
 import { MiniPsd } from './Sections'
 import { Button, Eyebrow, Logo } from './ui'
+import { Swarm } from './Swarm'
 
 const LINKS = [['Studio', '#studio'], ['How it works', '#how'], ['Accuracy', '#accuracy']] as const
 
@@ -125,11 +126,15 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
           <Eyebrow>On your GPU<span className="max-sm:hidden"> · nothing is uploaded</span><span className="sm:hidden"> · no uploads</span></Eyebrow>
         </motion.div>
 
-        <h1 className="mt-6 max-w-4xl font-display text-[clamp(2.9rem,8.4vw,6.8rem)] font-medium leading-[0.95] tracking-[-0.04em] text-white">
-          <Words text="Every particle," delay={0.45} />
-          <br />
-          <Words text="*measured* live." delay={0.62} accentClass="font-serif italic font-normal tracking-[-0.02em] text-aurora pr-[0.08em]" />
+        {/* the name as a swarm of beads that fly in and settle; the pointer scatters them */}
+        <h1 className="mt-4 -ml-[0.6%]">
+          <span className="sr-only">Micra</span>
+          <Swarm align="left" className="block h-[clamp(6.5rem,19vw,14rem)] w-full max-w-[46rem]" />
         </h1>
+        <p className="mt-2 max-w-4xl font-display text-[clamp(2rem,4.6vw,3.6rem)] font-medium leading-[1] tracking-[-0.035em] text-white">
+          <Words text="Every particle," delay={0.45} />{' '}
+          <Words text="*measured* live." delay={0.62} accentClass="font-serif italic font-normal tracking-[-0.02em] text-aurora pr-[0.08em]" />
+        </p>
 
         <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 1.05 }}
           className="mt-7 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">

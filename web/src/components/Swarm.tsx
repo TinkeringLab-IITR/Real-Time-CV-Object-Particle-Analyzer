@@ -9,7 +9,7 @@ interface Bead { tx: number; ty: number; x: number; y: number; vx: number; vy: n
  * The word drawn as a swarm of beads of different sizes. The beads fly in when the canvas first comes into view,
  * settle into the letters, and scatter away from the pointer. Runs only while visible and not during analysis.
  */
-export function Swarm({ text = 'Micra', className = '' }: { text?: string; className?: string }) {
+export function Swarm({ text = 'Micra', align = 'center', className = '' }: { text?: string; align?: 'center' | 'left'; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const c = ref.current!, x = c.getContext('2d')!
@@ -23,9 +23,9 @@ export function Swarm({ text = 'Micra', className = '' }: { text?: string; class
       w = c.clientWidth; h = c.clientHeight
       c.width = w * dpr; c.height = h * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0)
       const o = document.createElement('canvas'); o.width = w; o.height = h
-      const ox = o.getContext('2d')!, size = Math.min(h * 0.95, w * 0.34)
-      ox.font = `700 ${size}px ${getComputedStyle(c).fontFamily}`; ox.textAlign = 'center'; ox.textBaseline = 'middle'
-      ox.letterSpacing = `${-size * 0.05}px`; ox.fillText(text, w / 2, h / 2 + size * 0.04)
+      const ox = o.getContext('2d')!, size = Math.min(h * 0.95, w * (align === 'left' ? 0.36 : 0.34))
+      ox.font = `700 ${size}px ${getComputedStyle(c).fontFamily}`; ox.textAlign = align; ox.textBaseline = 'middle'
+      ox.letterSpacing = `${-size * 0.05}px`; ox.fillText(text, align === 'left' ? size * 0.04 : w / 2, h / 2 + size * 0.04)
       const m = ox.getImageData(0, 0, w, h).data
       const step = Math.max(3, Math.round(size / 52))          // about 2,000 beads at desktop width
       const old = beads; beads = []
@@ -75,6 +75,6 @@ export function Swarm({ text = 'Micra', className = '' }: { text?: string; class
     const leave = () => { p.x = p.y = -1e4 }
     c.addEventListener('pointermove', move); c.addEventListener('pointerleave', leave)
     return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); mo.disconnect(); c.removeEventListener('pointermove', move); c.removeEventListener('pointerleave', leave) }
-  }, [text])
-  return <canvas ref={ref} aria-label={text} role="img" className={`font-display ${className}`} />
+  }, [text, align])
+  return <canvas ref={ref} aria-hidden className={`font-display ${className}`} />
 }
