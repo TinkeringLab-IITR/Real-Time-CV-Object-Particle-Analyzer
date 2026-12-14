@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, useScroll, useSpring } from 'motion/react'
+import { motion, useScroll, useSpring, useTransform } from 'motion/react'
 import { ArrowRight, ArrowUp, BarChart3, Binary, Camera, Cpu, Crosshair, Database, FolderGit2, Lock, Ruler, ShieldCheck, Waves } from 'lucide-react'
 import type { AppConfig, FrameParams, FrameResult } from '../lib/types'
-import { CountUp, Reveal, Spotlight, useTilt } from './fx'
+import { CountUp, Reveal, Spotlight, Words, useTilt } from './fx'
 import { sizeColorCss } from '../lib/colormap'
 import { SelfTest } from './SelfTest'
 import { Eyebrow, Logo } from './ui'
@@ -11,13 +11,14 @@ const EASE = [0.16, 1, 0.3, 1] as const
 
 export function SectionTitle({ eyebrow, title, accent, sub }: { eyebrow: string; title: string; accent?: string; sub?: string }) {
   return (
-    <Reveal className="max-w-3xl">
-      <Eyebrow>{eyebrow}</Eyebrow>
+    <div className="max-w-3xl">
+      <Reveal y={16}><Eyebrow>{eyebrow}</Eyebrow></Reveal>
       <h2 className="mt-5 font-display text-4xl font-medium leading-[1.02] tracking-[-0.035em] text-white sm:text-6xl">
-        {title} {accent && <span className="font-serif font-normal italic tracking-[-0.01em] text-aurora">{accent}</span>}
+        <Words inView text={accent ? `${title} ${accent.split(' ').map((w) => `*${w}*`).join(' ')}` : title} delay={0.1}
+          accentClass="font-serif font-normal italic tracking-[-0.01em] text-aurora pr-[0.06em]" />
       </h2>
-      {sub && <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">{sub}</p>}
-    </Reveal>
+      {sub && <Reveal delay={0.35}><p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">{sub}</p></Reveal>}
+    </div>
   )
 }
 
@@ -78,12 +79,15 @@ function StepsStage() {
   const wrap = useRef<HTMLDivElement>(null)
   const { scrollYProgress } = useScroll({ target: wrap, offset: ['start 0.5', 'end 0.5'] })
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 26 })
+  const { scrollYProgress: arrive } = useScroll({ target: wrap, offset: ['start end', 'start 0.25'] })
+  const open = useSpring(arrive, { stiffness: 140, damping: 30 })
+  const clip = useTransform(open, (v) => `inset(${(1 - v) * 9}% ${(1 - v) * 14}% ${(1 - v) * 9}% ${(1 - v) * 14}% round 24px)`)
   // bring the block that stands for step i to the middle of the window
   const go = (i: number) => { const el = refs.current[i]; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + el.offsetHeight / 2 - window.innerHeight / 2, behavior: 'smooth' }) }
   return (
     <div ref={wrap} className="relative mt-14">
       <div className="sticky top-24 h-[32rem] sm:h-[min(calc(100svh-8rem),46rem)]">
-        <div className="relative h-full overflow-hidden rounded-3xl border border-white/10 bg-ink-2 shadow-[0_40px_90px_-35px_rgba(0,0,0,0.95)]">
+        <motion.div style={{ clipPath: clip }} className="relative h-full overflow-hidden rounded-3xl border border-white/10 bg-ink-2 shadow-[0_40px_90px_-35px_rgba(0,0,0,0.95)]">
           {STEPS.map((x, i) => (
             <div key={x.title} className={`absolute inset-x-0 top-0 h-[58%] transition-[opacity,scale] duration-[700ms,2400ms] ease-out sm:inset-0 sm:h-auto ${i === cur ? 'scale-100 opacity-100' : 'scale-[1.06] opacity-0'}`}>
               {x.img ? <StepMedia s={x} /> : <div className="grid h-full place-items-center p-10 sm:p-24"><MiniPsd /></div>}
@@ -113,7 +117,7 @@ function StepsStage() {
           </div>
           {/* how far through the six steps */}
           <motion.span aria-hidden style={{ scaleX: progress }} className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-teal-300" />
-        </div>
+        </motion.div>
       </div>
       {/* invisible blocks that give the section its scroll length; each stands for one step */}
       <div aria-hidden className="pointer-events-none -mt-[32rem] sm:-mt-[min(calc(100svh-8rem),46rem)]">
@@ -194,6 +198,8 @@ function StackCard({ i, kicker, title, text, foot, children }: { i: number; kick
   const tilt = useTilt(1.6)            // wide card: a small angle is enough
   return (
     <motion.article {...tilt} style={{ ...tilt.style, top: `${6.5 + i * 1.15}rem` }}
+      initial={{ opacity: 0, y: 90, rotateX: 12 }} whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+      viewport={{ once: true, margin: '-80px' }} transition={{ duration: 1, ease: EASE }}
       className="lift grid gap-8 rounded-3xl border border-white/10 bg-[#111729] p-7 shadow-[0_-18px_40px_-20px_rgba(0,0,0,0.8),0_30px_60px_-30px_rgba(0,0,0,0.9)] lg:sticky lg:min-h-[27rem] lg:grid-cols-[0.75fr_1.6fr] lg:items-center lg:gap-12 lg:p-10">
       <div>
         <span className="font-mono text-xs uppercase tracking-[0.18em] text-teal-300">{kicker}</span>
@@ -332,7 +338,7 @@ export function Footer({ config }: { config: AppConfig }) {
       <div className="mx-auto max-w-6xl px-5 pt-24 sm:px-8">
         <Reveal className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <h2 className="max-w-2xl font-display text-4xl font-medium leading-[1.02] tracking-[-0.035em] text-white sm:text-6xl">
-            Put your own frame <span className="font-serif font-normal italic tracking-[-0.01em] text-aurora">under the lens.</span>
+            <Words inView text="Put your own frame *under* *the* *lens.*" accentClass="font-serif font-normal italic tracking-[-0.01em] text-aurora pr-[0.06em]" />
           </h2>
           <div className="flex shrink-0 flex-wrap gap-3">
             <a href="#studio" className="group flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">
@@ -368,7 +374,8 @@ export function Footer({ config }: { config: AppConfig }) {
         </div>
       </div>
       {/* the name, set as wide as the page and cut off by its lower edge */}
-      <div aria-hidden className="pointer-events-none -mb-[0.24em] select-none whitespace-nowrap text-center font-display text-[30vw] font-semibold leading-none tracking-[-0.05em] text-white/[0.06]">Micra</div>
+      <motion.div aria-hidden initial={{ opacity: 0, y: '30%' }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 1.4, ease: EASE }}
+        className="pointer-events-none -mb-[0.24em] select-none whitespace-nowrap text-center font-display text-[30vw] font-semibold leading-none tracking-[-0.05em] text-white/[0.06]">Micra</motion.div>
     </footer>
   )
 }

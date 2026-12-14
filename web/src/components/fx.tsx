@@ -1,15 +1,34 @@
 // Small motion primitives used across the page.
 import { Component, useEffect, useRef, type ReactNode } from 'react'
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
+import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
 /** Fade + rise when scrolled into view. */
-export function Reveal({ children, delay = 0, y = 16, className }: { children: ReactNode; delay?: number; y?: number; className?: string }) {
+/** Rises into place out of a soft blur the first time it scrolls into view. */
+export function Reveal({ children, delay = 0, y = 36, className }: { children: ReactNode; delay?: number; y?: number; className?: string }) {
+  const reduce = useReducedMotion()
   return (
-    <motion.div className={className} initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }}
-      transition={{ duration: 0.6, delay, ease: EASE }}>
+    <motion.div className={className} initial={reduce ? { opacity: 0 } : { opacity: 0, y, scale: 0.985, filter: 'blur(8px)' }}
+      whileInView={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }} viewport={{ once: true, margin: '-60px' }}
+      transition={{ duration: 0.9, delay, ease: EASE }}>
+      {children}
+    </motion.div>
+  )
+}
+
+/**
+ * Tied to the scroll position: a large panel starts smaller and tipped back, and straightens to full size as its
+ * top edge reaches the upper part of the window, as if lifted towards the reader.
+ */
+export function ScrollStage({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'start 0.3'] })
+  const p = useSpring(scrollYProgress, { stiffness: 140, damping: 30 })
+  const scale = useTransform(p, [0, 1], [0.88, 1]), rotateX = useTransform(p, [0, 1], [16, 0]), opacity = useTransform(p, [0, 0.5, 1], [0.2, 0.8, 1])
+  return (
+    <motion.div ref={ref} className={className} style={reduce ? undefined : { scale, rotateX, opacity, transformPerspective: 1600, transformOrigin: '50% 0%' }}>
       {children}
     </motion.div>
   )
@@ -23,7 +42,7 @@ export class Safe extends Component<{ children: ReactNode; fallback?: ReactNode 
 }
 
 /** Headline that rises word by word. `text` may contain *emphasised* words, rendered with `accent`. */
-export function Words({ text, className, accentClass, delay = 0 }: { text: string; className?: string; accentClass?: string; delay?: number }) {
+export function Words({ text, className, accentClass, delay = 0, inView = false }: { text: string; className?: string; accentClass?: string; delay?: number; inView?: boolean }) {
   const words = text.split(' ')
   return (
     <span className={className} aria-label={text.replace(/\*/g, '')}>
@@ -33,7 +52,7 @@ export function Words({ text, className, accentClass, delay = 0 }: { text: strin
         return (
           <span key={i} aria-hidden className="inline-block overflow-hidden pb-[0.12em] align-bottom">
             <motion.span className={`inline-block ${accent ? accentClass ?? '' : ''}`}
-              initial={{ y: '110%', rotate: 4 }} animate={{ y: 0, rotate: 0 }}
+              initial={{ y: '110%', rotate: 4 }} {...(inView ? { whileInView: { y: 0, rotate: 0 }, viewport: { once: true, margin: '-40px' } } : { animate: { y: 0, rotate: 0 } })}
               transition={{ duration: 1, delay: delay + i * 0.07, ease: EASE }}>
               {clean}{i < words.length - 1 ? ' ' : ''}
             </motion.span>

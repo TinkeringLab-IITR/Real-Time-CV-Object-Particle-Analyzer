@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Activity, Camera, Film, Gauge, Images, Microscope, Pause, Play, Settings2, Sparkles, Upload, X, Zap } from 'lucide-react'
-import { Backdrop, Reveal, Safe } from './components/fx'
+import { Backdrop, Reveal, Safe, ScrollStage } from './components/fx'
 import { Hero, Nav } from './components/Landing'
 import { ParticleTable } from './components/ParticleTable'
 import { Readouts } from './components/Readouts'
@@ -330,7 +330,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
             </div>
           )}
 
-          <Reveal className="mt-12">
+          <ScrollStage className="mt-12">
             <div id="instrument" data-live={running} className="glow-border scroll-mt-20 rounded-[32px]">
               <div className="glass rounded-[32px] p-3 sm:p-5">
                 {/* source dock */}
@@ -436,7 +436,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                 </div>
               </div>
             </div>
-          </Reveal>
+          </ScrollStage>
 
           <Reveal className="mt-4">
             <Panel title="Particles in this frame">
