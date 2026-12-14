@@ -1,10 +1,7 @@
-import { lazy, Suspense } from 'react'
 import { motion, useScroll, useTransform } from 'motion/react'
 import { ArrowDown, Camera, Microscope, Play } from 'lucide-react'
-import { CountUp, Magnetic, Safe, Words } from './fx'
+import { CountUp, Magnetic, Words } from './fx'
 import { Button, Eyebrow } from './ui'
-
-const HeroScene = lazy(() => import('../three/HeroScene'))
 
 export function Nav({ ready, status }: { ready: boolean; status: string }) {
   const { scrollY } = useScroll()
@@ -47,11 +44,8 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
   const fade = useTransform(scrollY, [0, 500], [1, 0])
   return (
     <section id="top" className="relative flex min-h-[100svh] items-center overflow-hidden">
-      {/* the page works without the 3D scene: if WebGL is missing it is simply left out */}
-      <Safe><Suspense fallback={null}><HeroScene /></Suspense></Safe>
-      {/* veils: keep the text readable and melt the scene into the page */}
+      {/* veil: keeps the headline readable over the bead scene (which is a page-wide layer, see App.tsx) */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_18%_50%,rgba(4,6,12,0.86),transparent_70%)] max-md:bg-[linear-gradient(180deg,rgba(4,6,12,0.82)_0%,rgba(4,6,12,0.55)_55%,transparent_80%)]" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent to-ink" />
 
       <motion.div style={{ y, opacity: fade }} className="relative mx-auto w-full max-w-6xl px-5 pb-24 pt-32 sm:px-8">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.35 }}>

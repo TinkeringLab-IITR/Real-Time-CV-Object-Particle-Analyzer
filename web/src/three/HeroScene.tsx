@@ -1,4 +1,4 @@
-// Hero background: a volume of glossy microspheres. A focal plane sweeps through the depth; beads that
+// Page background: a volume of glossy microspheres behind the whole app. A focal plane sweeps through the depth; beads that
 // come into focus light up in their size colour and get a measurement label — the app's idea, in 3D.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
@@ -18,7 +18,7 @@ function rng(seed: number) {            // small deterministic generator, so the
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 }
 
-interface Bead { x: number; y: number; z: number; r: number; um: number; color: THREE.Color; phase: number; speed: number }
+interface Bead { x: number; y: number; z: number; span: number; r: number; um: number; color: THREE.Color; phase: number; speed: number }
 
 function makeBeads(n: number): Bead[] {
   const rand = rng(7)
@@ -27,7 +27,7 @@ function makeBeads(n: number): Bead[] {
     const z = Z_FAR + rand() * (Z_NEAR - Z_FAR)
     const spread = 1 + (Z_NEAR - z) * 0.11                       // wider field further away
     return {
-      x: (rand() - 0.5) * 17 * spread, y: (rand() - 0.5) * 9.5 * spread, z,
+      x: (rand() - 0.5) * 17 * spread, y: (rand() - 0.5) * 9.5 * spread, z, span: 9.5 * spread + 2.5,
       r: s.r * (0.94 + rand() * 0.12), um: s.um * (0.97 + rand() * 0.06), color: new THREE.Color(s.color),
       phase: rand() * Math.PI * 2, speed: 0.25 + rand() * 0.35,
     }
@@ -35,6 +35,9 @@ function makeBeads(n: number): Bead[] {
 }
 
 const DIM = new THREE.Color('#3d4f84')
+/** Keeps v inside [-span/2, span/2): a bead that scrolls out at the top comes back in at the bottom. */
+const wrap = (v: number, span: number) => ((((v + span / 2) % span) + span) % span) - span / 2
+
 const focalZ = (t: number) => Z_FAR + (Z_NEAR - Z_FAR) * (0.5 - 0.5 * Math.cos(t * 0.42))
 
 function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObject<{ x: number; y: number }>; small: boolean }) {
@@ -61,11 +64,13 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime
     const zf = focalZ(t)
+    const scroll = window.scrollY * 0.0035                          // beads drift up as the page scrolls, and wrap around
+    const hero = Math.max(0, 1 - window.scrollY / (0.6 * window.innerHeight))   // 1 on the hero, 0 further down
     const m = mesh.current, gl = glow.current
     if (!m || !gl) return
     for (let i = 0; i < beads.length; i++) {
       const b = beads[i]
-      const y = b.y + Math.sin(t * b.speed + b.phase) * 0.22, x = b.x + Math.cos(t * b.speed * 0.7 + b.phase) * 0.14
+      const y = wrap(b.y + scroll, b.span) + Math.sin(t * b.speed + b.phase) * 0.22, x = b.x + Math.cos(t * b.speed * 0.7 + b.phase) * 0.14
       const target = Math.exp(-(((b.z - zf) / 0.85) ** 2))
       heat[i] += (target - heat[i]) * Math.min(1, dt * (target > heat[i] ? 9 : 1.6))     // light up fast, fade slowly
       const h = heat[i]
@@ -80,17 +85,16 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
 
     labelled.forEach(({ b, i }, k) => {
       const a = anchorRefs.current[k], el = labelRefs.current[k]
-      if (a) a.position.set(b.x, b.y + Math.sin(t * b.speed + b.phase) * 0.22 + b.r + 0.32, b.z)
-      if (el) { const h = Math.min(1, heat[i] * 1.6); el.style.opacity = String(h); el.style.transform = `translateY(${(1 - h) * 8}px) scale(${0.9 + 0.1 * h})` }
+      if (a) a.position.set(b.x, wrap(b.y + scroll, b.span) + Math.sin(t * b.speed + b.phase) * 0.22 + b.r + 0.32, b.z)
+      if (el) { const h = Math.min(1, heat[i] * 1.6) * hero; el.style.opacity = String(h); el.style.transform = `translateY(${(1 - h) * 8}px) scale(${0.9 + 0.1 * h})` }
     })
 
-    if (frame.current) frame.current.position.z = zf
+    if (frame.current) { frame.current.position.z = zf; frame.current.visible = hero > 0.05 }
     if (light.current) light.current.position.set(0, 0, zf + 1.5)
     if (group.current) {
       const p = pointer.current
       group.current.rotation.y += (p.x * 0.14 - group.current.rotation.y) * 0.04
       group.current.rotation.x += (-p.y * 0.09 - group.current.rotation.x) * 0.04
-      group.current.position.y = window.scrollY * 0.0035
     }
   })
 
@@ -146,7 +150,7 @@ function FocalFrame({ w, h }: { w: number; h: number }) {
 }
 
 export default function HeroScene() {
-  const wrap = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   const pointer = useRef({ x: 0, y: 0 })
   const [active, setActive] = useState(true)
   const small = typeof window !== 'undefined' && window.innerWidth < 768
@@ -156,14 +160,21 @@ export default function HeroScene() {
   useEffect(() => {
     const move = (e: PointerEvent) => { pointer.current = { x: (e.clientX / window.innerWidth) * 2 - 1, y: -(e.clientY / window.innerHeight) * 2 + 1 } }
     window.addEventListener('pointermove', move, { passive: true })
-    // render only while the hero is on screen and the tab is visible: the GPU is needed for the model
-    const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting && !document.hidden), { threshold: 0.02 })
-    if (wrap.current) io.observe(wrap.current)
-    return () => { window.removeEventListener('pointermove', move); io.disconnect() }
+    // The scene stands still while frames are analysed (the model needs the GPU, see data-analysing in index.css)
+    // and while the tab is hidden.
+    const root = document.documentElement
+    const sync = () => setActive(!document.hidden && !root.hasAttribute('data-analysing'))
+    const mo = new MutationObserver(sync)
+    mo.observe(root, { attributes: true, attributeFilter: ['data-analysing'] })
+    document.addEventListener('visibilitychange', sync)
+    // full strength on the hero, quieter behind the working sections
+    const fade = () => { if (box.current) box.current.style.opacity = String(1 - 0.55 * Math.min(1, window.scrollY / window.innerHeight)) }
+    window.addEventListener('scroll', fade, { passive: true }); fade(); sync()
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('scroll', fade); document.removeEventListener('visibilitychange', sync); mo.disconnect() }
   }, [])
 
   return (
-    <div ref={wrap} aria-hidden className="absolute inset-0 animate-[fade-in_1.8s_ease-out_both]">
+    <div ref={box} aria-hidden className="pointer-events-none fixed inset-0 -z-[5]">
       <Canvas dpr={[1, 1.25]} camera={{ position: [0, 0, small ? 17 : 11], fov: 38, near: 0.1, far: 60 }}
         gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }} frameloop={still ? 'demand' : active ? 'always' : 'never'}>
         <fog attach="fog" args={['#04060c', small ? 14 : 8.5, small ? 31 : 24]} />

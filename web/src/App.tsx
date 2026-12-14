@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Activity, Camera, Film, Gauge, Images, Microscope, Pause, Play, Settings2, Sparkles, Upload, X, Zap } from 'lucide-react'
-import { Backdrop, Reveal } from './components/fx'
+import { Backdrop, Reveal, Safe } from './components/fx'
 import { Hero, Nav } from './components/Landing'
 import { ParticleTable } from './components/ParticleTable'
 import { Readouts } from './components/Readouts'
@@ -15,6 +15,8 @@ import { capture, useAnalyzer } from './lib/useAnalyzer'
 
 type Source = 'demo' | 'images' | 'video' | 'camera'
 interface Shown { bitmap: ImageBitmap; result: FrameResult; source: string; n: number }
+
+const BeadScene = lazy(() => import('./three/HeroScene'))
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const toStudio = () => document.getElementById('instrument')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -47,6 +49,8 @@ export default function App() {
   return (
     <>
       <Backdrop />
+      {/* bead scene behind the whole page; the page works without it if WebGL is missing */}
+      <Safe><Suspense fallback={null}><BeadScene /></Suspense></Safe>
       {config && s ? <Page config={config} s={s} setS={setS} /> : null}
     </>
   )
