@@ -7,6 +7,8 @@ It has two parts that share one method:
 - **Python pipeline** (`src/particles.py`, notebooks): data preparation, an OpenCV baseline, YOLOv8n-seg fine-tuning, evaluation, and a command-line tool.
 - **Web app — Micra** (`web/`): the same pipeline running in the browser on the viewer's own device, for images, video files and a live microscope camera.
 
+**Live app:** https://micra-two.vercel.app
+
 Built for the Tinkering Lab IITR Winter Projects 2026.
 
 | | |
