@@ -329,7 +329,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
 
           <Reveal className="mt-12">
             <div id="instrument" data-live={running} className="glow-border scroll-mt-20 rounded-[32px]">
-              <div className="glass rounded-[32px] p-3 sm:p-4">
+              <div className="glass rounded-[32px] p-3 sm:p-5">
                 {/* source dock */}
                 <div className="flex flex-col gap-3 pb-3 sm:pb-4 lg:flex-row lg:items-center">
                   <div className="w-full lg:w-[400px] lg:shrink-0 xl:w-[460px]">
@@ -366,7 +366,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                         {cams.map((c, i) => <option key={c.deviceId} value={c.deviceId} className="bg-slate-900">{c.label || `Camera ${i + 1}`}</option>)}
                       </select>
                     )}
-                    <div className="ml-auto flex items-center gap-2 font-mono text-[11px] text-slate-300">
+                    <div className="ml-auto flex items-center gap-4 font-mono text-[11px] text-slate-400">
                       {backend && <span className="max-xl:hidden"><Chip icon={<Zap className="h-3 w-3 text-teal-300" />}>{backend}</Chip></span>}
                       {t && <Chip icon={<Gauge className="h-3 w-3 text-sky-300" />}>{t.total.toFixed(0)} ms</Chip>}
                       {running && fps > 0 && <Chip icon={<Activity className="h-3 w-3 text-violet-300" />}>{fps.toFixed(1)} fps</Chip>}
@@ -375,7 +375,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">
+                <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-6">
                   <div className="viewer-col min-w-0" style={{ ['--ar' as string]: shown ? shown.bitmap.width / shown.bitmap.height : 1360 / 1024, ['--strip' as string]: source === 'demo' ? '5.5rem' : '0rem' }}>
                     <Viewer image={shown?.bitmap ?? null} result={shown?.result ?? null} umPerPx={s.umPerPx} maxUm={s.maxUm}
                       showMasks={s.showMasks} showLabels={s.showLabels} hovered={hovered} onHover={setHovered} busy={busy} live={running && source !== 'images'}
@@ -385,10 +385,10 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                         {config.samples.map((x, k) => (
                           <button key={x.file} type="button" onClick={() => pickSample(k)} disabled={!ready} title={x.note}
                             aria-label={`Analyse sample frame ${k + 1}, ${x.nominal_um} micron beads`} aria-pressed={k === demoIdx}
-                            className={`group relative aspect-[4/3] min-w-[64px] flex-1 overflow-hidden rounded-xl border transition disabled:opacity-50 ${
-                              k === demoIdx ? 'border-teal-300 ring-2 ring-teal-300/40' : 'border-white/10 opacity-70 hover:border-white/40 hover:opacity-100'}`}>
+                            className={`group relative aspect-[4/3] min-w-[64px] flex-1 overflow-hidden rounded-lg border transition disabled:opacity-50 ${
+                              k === demoIdx ? 'border-white opacity-100' : 'border-white/10 opacity-70 hover:border-white/40 hover:opacity-100'}`}>
                             <img src={`/${x.file.replace('samples/', 'samples/thumbs/').replace('.png', '.jpg')}`} alt="" loading="lazy" className="h-full w-full object-cover" />
-                            <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-slate-950/75 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                            <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-slate-950/90 to-transparent px-1.5 pb-1 pt-3 font-mono text-[10px] text-slate-100">
                               {x.nominal_um} µm
                               {k in demoCounts && <span className={demoCounts[k] ? 'text-teal-300' : 'text-slate-400'}>{demoCounts[k]}</span>}
                             </span>
@@ -468,7 +468,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
 }
 
 function Chip({ children, icon }: { children: React.ReactNode; icon?: React.ReactNode }) {
-  return <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 sm:inline-flex">{icon}{children}</span>
+  return <span className="hidden items-center gap-1.5 sm:inline-flex">{icon}{children}</span>        // plain text: the dock already has enough pills
 }
 
 function FilePick({ accept, multiple, onPick, children }: { accept: string; multiple?: boolean; onPick: (f: File[]) => void; children: React.ReactNode }) {

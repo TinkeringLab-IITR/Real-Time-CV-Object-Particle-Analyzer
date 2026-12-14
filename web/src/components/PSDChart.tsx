@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sizeColorCss } from '../lib/colormap'
 import type { Bin, Summary } from '../lib/stats'
 
-interface Props { bins: Bin[]; summary: Summary; maxUm: number; nominal: number[]; weighted: boolean; height?: number }
+interface Props { bins: Bin[]; summary: Summary; maxUm: number; nominal: number[]; weighted: boolean; height?: number }   // no height: the chart fills its container
 
 const M = { l: 38, r: 38, t: 28, b: 34 }
 
@@ -24,19 +24,20 @@ function niceStep(raw: number) {
  * Number-based PSD: bars = particles per size bin, line = cumulative %, dashed = D10 / D50 / D90.
  * Drawn at the container's real pixel width, so text keeps its size in narrow and wide panels.
  */
-export function PSDChart({ bins, summary, maxUm, nominal, weighted, height = 260 }: Props) {
+export function PSDChart({ bins, summary, maxUm, nominal, weighted, height }: Props) {
   const wrap = useRef<HTMLDivElement>(null)
   const [W, setW] = useState(640)
+  const [boxH, setBoxH] = useState(220)
   const [hover, setHover] = useState<number | null>(null)
   useEffect(() => {
     const el = wrap.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))))
+    const ro = new ResizeObserver(([e]) => { setW(Math.max(260, Math.round(e.contentRect.width))); setBoxH(Math.max(180, Math.round(e.contentRect.height))) })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
 
-  const H = height
+  const H = height ?? boxH
   const xMax = bins.length ? bins[bins.length - 1].hi : maxUm
   const yMax = Math.max(1, ...bins.map((b) => b.value))
   const iw = W - M.l - M.r, ih = H - M.t - M.b
@@ -52,8 +53,9 @@ export function PSDChart({ bins, summary, maxUm, nominal, weighted, height = 260
   const hb = hover !== null ? bins[hover] : null
 
   return (
-    <div ref={wrap} className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block w-full select-none" role="img"
+    <div ref={wrap} className={height === undefined ? 'relative h-full' : 'relative'}>
+      {/* absolute when filling: the svg must not set the height of the box it is measured from */}
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={`block w-full select-none ${height === undefined ? 'absolute inset-0' : ''}`} role="img"
         aria-label={summary.n ? `Particle size distribution of ${summary.n} particles, median ${summary.d50.toFixed(0)} microns` : 'Particle size distribution, empty'}>
         {yticks.map((t) => (
           <g key={t}>
