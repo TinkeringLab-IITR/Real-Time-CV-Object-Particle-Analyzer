@@ -34,10 +34,10 @@ export function Nav({ ready, status }: { ready: boolean; status: string }) {
     <motion.header initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
       className="fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-6">
       <motion.nav style={{ backgroundColor: bg, borderColor: border }}
-        className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 overflow-hidden rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4">
+        className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 overflow-hidden rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4 xl:max-w-[88rem] xl:py-2.5 xl:pl-3 xl:pr-5">
         <a href="#top" className="group flex items-center gap-2.5">
-          <Logo className="h-9 w-9" />
-          <span className="font-display text-[15px] font-semibold tracking-tight text-white">Micra</span>
+          <Logo className="h-11 w-11 sm:h-12 sm:w-12" />
+          <span className="font-display text-xl font-semibold tracking-tight text-white sm:text-[22px]">Micra</span>
         </a>
         <div className="hidden items-center gap-1 text-sm md:flex">
           {LINKS.map(([t, h]) => (
@@ -69,7 +69,7 @@ export function Nav({ ready, status }: { ready: boolean; status: string }) {
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}
-            className="mx-auto mt-2 max-w-6xl rounded-3xl border border-white/10 bg-[#0b101d]/95 p-2 backdrop-blur-xl md:hidden">
+            className="mx-auto mt-2 max-w-6xl rounded-3xl xl:max-w-[88rem] border border-white/10 bg-[#0b101d]/95 p-2 backdrop-blur-xl md:hidden">
             {LINKS.map(([t, h]) => (
               <a key={h} href={h} onClick={() => setOpen(false)}
                 className={`flex items-center justify-between rounded-2xl px-4 py-3 text-[15px] ${active === h ? 'bg-white/10 text-white' : 'text-slate-200'}`}>

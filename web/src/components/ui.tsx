@@ -105,16 +105,24 @@ const BLADES = Array.from({ length: 8 }, (_, i) => {
 })
 
 /**
- * Micra's mark: a microscope iris diaphragm around the micron sign. It opens once after the page loads;
- * on hover the blades close and open again, like a shutter.
+ * Micra's mark: a microscope iris diaphragm around the micron sign. It opens after the page loads, then every
+ * 3 seconds the blades close and open again, like a shutter.
  */
 export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  useEffect(() => { const t = setTimeout(() => setOpen(true), 700); return () => clearTimeout(t) }, [])
-  const blink = () => { setOpen(false); setTimeout(() => setOpen(true), 380) }
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setOpen(true); return }
+    const first = setTimeout(() => setOpen(true), 700)
+    let back: ReturnType<typeof setTimeout>
+    const every = setInterval(() => {
+      if (document.hidden || document.documentElement.hasAttribute('data-analysing')) return
+      setOpen(false); back = setTimeout(() => setOpen(true), 650)
+    }, 3000)
+    return () => { clearTimeout(first); clearTimeout(back); clearInterval(every) }
+  }, [])
   return (
-    <svg viewBox="0 0 200 200" aria-hidden className={className} onMouseEnter={blink}>
+    <svg viewBox="0 0 200 200" aria-hidden className={className}>
       <defs>
         <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5eead4" /><stop offset="0.55" stopColor="#7dd3fc" /><stop offset="1" stopColor="#c4b5fd" /></linearGradient>
         <clipPath id={`${id}c`}><circle cx="100" cy="100" r="92" /></clipPath>
