@@ -28,11 +28,11 @@ interface Props {
 export function Readouts(p: Props) {
   const { summary: s, view } = p
   return (
-    <aside className="flex min-w-0 flex-col gap-3 rounded-[22px] border border-white/10 bg-[radial-gradient(110%_60%_at_100%_0%,rgba(139,92,246,0.16),transparent_60%),linear-gradient(180deg,rgba(10,16,36,0.7),rgba(5,8,24,0.7))] p-4 sm:p-5">
+    <aside className="flex min-w-0 flex-col gap-3 rounded-[22px] border border-white/[0.07] bg-black/25 p-4 sm:p-5">
       <Segmented size="sm" value={view} onChange={p.onView} options={[{ value: 'session', label: 'Session' }, { value: 'frame', label: 'This frame' }]} />
 
       <div className="pt-1">
-        <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-cyan-300">Median diameter · D50</div>
+        <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-400">Median diameter · D50</div>
         <div className="mt-1 flex items-baseline gap-2">
           <LiveNumber value={s.d50} className="font-display text-6xl font-medium leading-none tracking-[-0.04em] text-white xl:text-7xl" />
           <span className="text-lg text-slate-500">µm</span>
@@ -40,9 +40,9 @@ export function Readouts(p: Props) {
       </div>
 
       <div className="grid grid-cols-3 gap-x-3 gap-y-3 border-t border-white/[0.07] pt-3">
-        <Readout label="Particles" tone="text-teal-300"><LiveNumber value={s.n} decimals={0} /></Readout>
-        <Readout label="D10" unit="µm" tone="text-sky-300"><LiveNumber value={s.d10} /></Readout>
-        <Readout label="D90" unit="µm" tone="text-violet-300"><LiveNumber value={s.d90} /></Readout>
+        <Readout label="Particles"><LiveNumber value={s.n} decimals={0} /></Readout>
+        <Readout label="D10" unit="µm"><LiveNumber value={s.d10} /></Readout>
+        <Readout label="D90" unit="µm"><LiveNumber value={s.d90} /></Readout>
         <Readout label="Aspect ratio">{fmt(s.meanAR, 2)}</Readout>
         <Readout label="Mean" unit="µm">{fmt(s.mean)}</Readout>
         <Readout label="SD" unit="µm">{fmt(s.sd)}</Readout>
@@ -74,10 +74,10 @@ export function Readouts(p: Props) {
   )
 }
 
-function Readout({ label, unit, tone = 'text-slate-400', children }: { label: string; unit?: string; tone?: string; children: React.ReactNode }) {
+function Readout({ label, unit, children }: { label: string; unit?: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className={`text-[10px] font-medium uppercase tracking-[0.14em] ${tone}`}>{label}</div>
+      <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">{label}</div>
       <div className="mt-0.5 truncate font-display text-xl font-medium tabular-nums tracking-tight text-slate-100">
         {children}{unit && <span className="ml-1 font-sans text-[11px] font-normal text-slate-500">{unit}</span>}
       </div>
