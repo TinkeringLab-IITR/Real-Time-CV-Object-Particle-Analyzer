@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { BarChart3, Binary, Camera, Crosshair, Microscope, Ruler, ShieldCheck, Waves } from 'lucide-react'
+import { ArrowRight, ArrowUp, BarChart3, Binary, Camera, Cpu, Crosshair, Database, FolderGit2, Lock, Microscope, Ruler, ShieldCheck, Waves } from 'lucide-react'
 import type { AppConfig, FrameParams, FrameResult } from '../lib/types'
 import { CountUp, Reveal, Spotlight, useTilt } from './fx'
 import { sizeColorCss } from '../lib/colormap'
@@ -299,27 +299,59 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
   )
 }
 
+const REPO = 'https://github.com/gautamhardik/Real-Time-CV-Object-Particle-Analyzer'
+
+/** Closing block: an invitation back to the studio, four facts about the project, then the name set large. */
 export function Footer({ config }: { config: AppConfig }) {
+  const facts = [
+    { icon: Database, head: 'Data', text: <>{config.dataset}: polystyrene microspheres, 150–500 µm. The demo frames come from this dataset.</> },
+    { icon: Cpu, head: 'Model', text: <>YOLOv8n-seg (Ultralytics, AGPL-3.0), fine-tuned for this project. Inference with ONNX Runtime Web.</> },
+    { icon: Lock, head: 'Privacy', text: <>Images, video and camera frames are processed in this browser tab and never sent anywhere.</> },
+    { icon: FolderGit2, head: 'Source', text: <>Code, notebooks and the test results are on{' '}
+      <a href={REPO} target="_blank" rel="noreferrer" className="text-teal-200 underline decoration-teal-200/40 underline-offset-2 hover:decoration-teal-200">GitHub</a>.</> },
+  ]
   return (
-    <footer className="border-t border-white/[0.06]">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.2fr_2fr]">
-        <div>
+    <footer className="relative mt-10 overflow-hidden border-t border-white/[0.08]">
+      <div className="mx-auto max-w-6xl px-5 pt-24 sm:px-8">
+        <Reveal className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+          <h2 className="max-w-2xl font-display text-4xl font-medium leading-[1.02] tracking-[-0.035em] text-white sm:text-6xl">
+            Put your own frame <span className="font-serif font-normal italic tracking-[-0.01em] text-aurora">under the lens.</span>
+          </h2>
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <a href="#studio" className="group flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">
+              Open studio <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </a>
+            <a href={REPO} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-sm font-medium text-slate-100 transition hover:border-white/40">
+              <FolderGit2 className="h-4 w-4" /> View the code
+            </a>
+          </div>
+        </Reveal>
+
+        <ul className="mt-16 grid gap-x-8 gap-y-10 border-t border-white/[0.08] pt-10 sm:grid-cols-2 lg:grid-cols-4">
+          {facts.map((f, i) => (
+            <li key={f.head}>
+              <Reveal delay={i * 0.07}>
+                <f.icon className="h-5 w-5 text-teal-300" />
+                <h3 className="mt-4 font-mono text-xs uppercase tracking-[0.18em] text-slate-200">{f.head}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">{f.text}</p>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-16 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-white/[0.08] py-6 text-sm text-slate-400">
           <div className="flex items-center gap-2.5">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-aurora text-slate-950"><Microscope className="h-4 w-4" /></span>
-            <span className="font-display text-[15px] font-semibold text-white">ParticleScope</span>
+            <span>Built for the Tinkering Lab IITR Winter Projects 2026.</span>
           </div>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">Real-time particle segmentation and size analysis in the browser. Built for the Tinkering Lab IITR Winter Projects 2026.</p>
+          <nav className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            {[['Studio', '#studio'], ['How it works', '#how'], ['Accuracy', '#accuracy']].map(([t, h]) => <a key={h} href={h} className="transition hover:text-white">{t}</a>)}
+            <a href="#top" aria-label="Back to top" className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-slate-200 transition hover:-translate-y-0.5 hover:border-white/40"><ArrowUp className="h-4 w-4" /></a>
+          </nav>
         </div>
-        <ul className="grid gap-x-8 gap-y-3 text-sm leading-relaxed text-slate-300 sm:grid-cols-2">
-          <li><span className="text-slate-200">Data.</span> {config.dataset}: polystyrene microspheres, 150–500 µm. The demo frames come from this dataset.</li>
-          <li><span className="text-slate-200">Model.</span> YOLOv8n-seg (Ultralytics, AGPL-3.0), fine-tuned for this project. Inference with ONNX Runtime Web.</li>
-          <li><span className="text-slate-200">Privacy.</span> Images, video and camera frames are processed in this browser tab and never sent anywhere.</li>
-          <li>
-            <span className="text-slate-200">Source.</span> Code, notebooks and the test results are on{' '}
-            <a href="https://github.com/gautamhardik/Real-Time-CV-Object-Particle-Analyzer" target="_blank" rel="noreferrer" className="text-teal-200 underline decoration-teal-200/40 underline-offset-2 hover:decoration-teal-200">GitHub</a>.
-          </li>
-        </ul>
       </div>
+      {/* the name, set as wide as the page and cut off by its lower edge */}
+      <div aria-hidden className="pointer-events-none -mb-[0.24em] select-none whitespace-nowrap text-center font-display text-[14.6vw] font-semibold leading-none tracking-[-0.05em] text-white/[0.06]">ParticleScope</div>
     </footer>
   )
 }
