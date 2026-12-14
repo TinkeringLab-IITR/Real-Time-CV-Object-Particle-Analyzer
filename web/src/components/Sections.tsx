@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { BarChart3, Binary, Camera, Crosshair, Microscope, Ruler, ShieldCheck, Waves } from 'lucide-react'
 import type { AppConfig, FrameParams, FrameResult } from '../lib/types'
@@ -48,34 +49,68 @@ function MiniPsd() {
   )
 }
 
+type Step = (typeof STEPS)[number]
+
+/** Picture of a step, or the small histogram for the last one. */
+function StepMedia({ s, className = '' }: { s: Step; className?: string }) {
+  return s.img
+    ? <img src={`/steps/${s.img}`} alt={s.alt} loading="lazy" width={680} height={512} className={`h-full w-full object-cover ${className}`} />
+    : <div className="h-full w-full bg-ink-2 p-6"><MiniPsd /></div>
+}
+
+/** Which step is crossing the middle of the window; `refs` are the elements that stand for the steps. */
+function useCurrentStep() {
+  const [cur, setCur] = useState(0)
+  const refs = useRef<(HTMLElement | null)[]>([])
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) setCur(Number((e.target as HTMLElement).dataset.i)) }), { rootMargin: '-45% 0px -45% 0px' })
+    refs.current.forEach((el) => el && io.observe(el))
+    return () => io.disconnect()
+  }, [])
+  return { cur, refs }
+}
+
+/** The six steps on one large pinned stage: the picture fills it and changes as the page scrolls;
+ *  a caption card and a step list lie over it. */
+function StepsStage() {
+  const { cur, refs } = useCurrentStep()
+  const s = STEPS[cur]
+  return (
+    <div className="relative mt-14">
+      <div className="sticky top-24 h-[32rem] sm:h-[min(calc(100svh-8rem),46rem)]">
+        <div className="relative h-full overflow-hidden rounded-3xl border border-white/10 bg-ink-2">
+          {STEPS.map((x, i) => (
+            <div key={x.title} className={`absolute inset-x-0 top-0 h-[58%] transition-opacity duration-700 sm:inset-0 sm:h-auto ${i === cur ? 'opacity-100' : 'opacity-0'}`}>
+              {x.img ? <StepMedia s={x} /> : <div className="grid h-full place-items-center p-10 sm:p-24"><MiniPsd /></div>}
+            </div>
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent max-sm:hidden" />
+          {/* phones: picture on top, caption underneath; larger screens: caption card over the picture */}
+          <div key={cur} className="absolute animate-[fade-in_0.5s_ease-out_both] p-5 max-sm:inset-x-0 max-sm:bottom-0 max-sm:h-[42%] max-sm:bg-[#111729] sm:glass sm:bottom-5 sm:left-5 sm:max-w-md sm:rounded-2xl sm:p-6">
+            <span className="font-mono text-xs text-teal-300">0{cur + 1} / 06</span>
+            <h3 className="mt-1 font-display text-2xl font-medium text-white sm:text-3xl">{s.title}</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-slate-300">{s.text}</p>
+          </div>
+          <ol className="absolute right-5 top-5 space-y-1.5 text-right max-sm:hidden">
+            {STEPS.map((x, i) => (
+              <li key={x.title} className={`rounded-full px-3 py-1 font-mono text-[11px] transition-colors duration-500 ${i === cur ? 'bg-teal-300 text-slate-950' : 'bg-slate-950/70 text-slate-300'}`}>0{i + 1} {x.title}</li>
+            ))}
+          </ol>
+        </div>
+      </div>
+      {/* invisible blocks that give the section its scroll length; each stands for one step */}
+      <div aria-hidden className="pointer-events-none -mt-[32rem] sm:-mt-[min(calc(100svh-8rem),46rem)]">
+        {STEPS.map((x, i) => <div key={x.title} data-i={i} ref={(el) => { refs.current[i] = el }} className="h-[70vh]" />)}
+      </div>
+    </div>
+  )
+}
+
 export function HowItWorks() {
   return (
     <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-28 sm:px-8">
       <SectionTitle eyebrow="How it works" title="Six steps, one" accent="browser tab." sub="No server, no upload, no install. The model and every measurement run on your device, on the GPU when one is available." />
-      <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {STEPS.map((s, i) => (
-          <Reveal key={s.title} delay={(i % 3) * 0.07}>
-            <Spotlight tilt className="group h-full overflow-hidden rounded-3xl">
-              {/* what the step does, on a real frame */}
-              <div className="relative aspect-[680/512] overflow-hidden border-b border-white/10 bg-ink-2">
-                {s.img
-                  ? <img src={`/steps/${s.img}`} alt={s.alt} loading="lazy" width={680} height={512} className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
-                  : <div className="h-full w-full p-6"><MiniPsd /></div>}
-                <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1 font-mono text-[11px] text-slate-100">0{i + 1}</span>
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 bg-ink-2 text-teal-200">
-                    <s.icon className="h-4 w-4" />
-                  </span>
-                  <h3 className="font-display text-xl font-medium text-white">{s.title}</h3>
-                </div>
-                <p className="mt-3 text-[15px] leading-relaxed text-slate-300">{s.text}</p>
-              </div>
-            </Spotlight>
-          </Reveal>
-        ))}
-      </div>
+      <StepsStage />
     </section>
   )
 }
@@ -118,6 +153,23 @@ const LIMITS: [string, string][] = [
   ['Video and live view', 'A particle that moves is measured again in each frame it appears in; only particles that have not moved since the previous frame are skipped. The count is therefore not a number of distinct particles.'],
 ]
 
+/** Wide card of the Accuracy stack: heading on the left, content on the right. Each later card sits a little lower,
+ *  so the edges of the ones underneath stay visible. Opaque, because cards lie on top of each other. */
+function StackCard({ i, kicker, title, text, foot, children }: { i: number; kicker: string; title: string; text: React.ReactNode; foot?: string; children: React.ReactNode }) {
+  return (
+    <article style={{ top: `${6.5 + i * 1.15}rem` }}
+      className="grid gap-8 rounded-3xl border border-white/10 bg-[#111729] p-7 shadow-[0_-18px_40px_-20px_rgba(0,0,0,0.8)] lg:sticky lg:min-h-[27rem] lg:grid-cols-[0.75fr_1.6fr] lg:items-center lg:gap-12 lg:p-10">
+      <div>
+        <span className="font-mono text-xs uppercase tracking-[0.18em] text-teal-300">{kicker}</span>
+        <h3 className="mt-2 font-display text-3xl font-medium leading-tight text-white">{title}</h3>
+        <p className="mt-3 text-[15px] leading-relaxed text-slate-300">{text}</p>
+        {foot && <p className="mt-5 text-xs leading-relaxed text-slate-400">{foot}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </article>
+  )
+}
+
 interface Props {
   config: AppConfig
   analyze: (key: string, img: ImageData, p: FrameParams) => Promise<FrameResult>
@@ -146,11 +198,10 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
         ))}
       </div>
 
-      <Reveal>
-        <div className="glass mt-4 rounded-3xl p-7">
-          <h3 className="font-display text-xl font-medium text-white">One frame, two methods</h3>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-300">A test frame with five annotated beads, two of them overlapping. Each method outlines what it measures.</p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      {/* three wide cards; on large screens each sticks near the top and the next one slides up over it */}
+      <div className="mt-4 space-y-6">
+        <StackCard i={0} kicker="Example" title="One frame, two methods" text="A test frame with five annotated beads, two of them overlapping. Each method outlines what it measures.">
+          <div className="grid gap-4 sm:grid-cols-2">
             {[
               { img: 'cmp_opencv.jpg', name: 'Classical OpenCV pipeline', n: 2, note: 'Misses the overlapping pair and the softer bead.' },
               { img: 'cmp_model.jpg', name: 'Fine-tuned model', n: 5, note: 'Finds all five and separates the overlapping pair.' },
@@ -164,45 +215,36 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
               </figure>
             ))}
           </div>
-        </div>
-      </Reveal>
+        </StackCard>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Reveal>
-          <Spotlight className="h-full rounded-3xl p-7">
-            <h3 className="font-display text-xl font-medium text-white">Three detectors, same test frames</h3>
-            <p className="mt-1.5 text-sm text-slate-300">A particle counts as found when its mask overlaps the annotation by IoU ≥ 0.5.</p>
-            <div className="mt-6 space-y-5">
-              <Bar label="Robust model" note="default" value={r.test_F1} tone="aurora" sub="Finds 343 of the 380 annotated beads; 2 detections have no annotation." />
-              <Bar label="Lab model" value={l.test_F1} tone="violet" delay={0.1} sub="Finds 332 of 380; 2 detections have no annotation." />
-              <Bar label="Classical OpenCV pipeline" value={0.703} tone="muted" delay={0.2} sub="Threshold, focus filter and watershed. Finds 213 of 380; 13 detections have no annotation." />
-            </div>
-            <p className="mt-6 text-xs leading-relaxed text-slate-400">F1 combines how many beads are found with how many detections are correct. The test folders were kept apart until the settings were fixed.</p>
-          </Spotlight>
-        </Reveal>
-        <Reveal delay={0.1}>
-          <Spotlight className="h-full rounded-3xl p-7">
-            <h3 className="font-display text-xl font-medium text-white">When the lighting changes</h3>
-            <p className="mt-1.5 text-sm text-slate-300">Validation F1 on distorted copies of real frames. <span className="text-teal-200">Robust</span> against <span className="text-violet-300">Lab</span>.</p>
-            <div className="mt-6 space-y-3.5">
-              {ROBUST.map(([name, lab, rob], i) => (
-                <div key={name} className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-3 text-sm">
-                  <span className="text-slate-300">{name}</span>
-                  <div className="space-y-1">
-                    {[[rob, 'bg-aurora'], [lab, 'bg-violet-400/70']].map(([v, c], k) => (
-                      <div key={k} className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                        <motion.div initial={{ width: 0 }} whileInView={{ width: `${(((v as number) - 0.8) / 0.2) * 100}%` }} viewport={{ once: true }}
-                          transition={{ duration: 1.2, delay: 0.05 * i + 0.1 * k, ease: EASE }} className={`h-full rounded-full ${c}`} />
-                      </div>
-                    ))}
-                  </div>
-                  <span className="font-mono text-xs leading-4 text-slate-300"><span className="text-slate-100">{rob.toFixed(3)}</span><br />{lab.toFixed(3)}</span>
+        <StackCard i={1} kicker="Test split" title="Three detectors, same test frames" text="A particle counts as found when its mask overlaps the annotation by IoU ≥ 0.5."
+          foot="F1 combines how many beads are found with how many detections are correct. The test folders were kept apart until the settings were fixed.">
+          <div className="space-y-6">
+            <Bar label="Robust model" note="default" value={r.test_F1} tone="aurora" sub="Finds 343 of the 380 annotated beads; 2 detections have no annotation." />
+            <Bar label="Lab model" value={l.test_F1} tone="violet" delay={0.1} sub="Finds 332 of 380; 2 detections have no annotation." />
+            <Bar label="Classical OpenCV pipeline" value={0.703} tone="muted" delay={0.2} sub="Threshold, focus filter and watershed. Finds 213 of 380; 13 detections have no annotation." />
+          </div>
+        </StackCard>
+
+        <StackCard i={2} kicker="Robustness" title="When the lighting changes" text={<>Validation F1 on distorted copies of real frames. <span className="text-teal-200">Robust</span> against <span className="text-violet-300">Lab</span>.</>}
+          foot="Bars start at 0.80. The lab model is slightly ahead on clean and motion-blurred frames; the robust model holds up when exposure or contrast shifts.">
+          <div className="space-y-4">
+            {ROBUST.map(([name, lab, rob], i) => (
+              <div key={name} className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-3 text-sm">
+                <span className="text-slate-300">{name}</span>
+                <div className="space-y-1">
+                  {[[rob, 'bg-aurora'], [lab, 'bg-violet-400/70']].map(([v, c], k) => (
+                    <div key={k} className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                      <motion.div initial={{ width: 0 }} whileInView={{ width: `${(((v as number) - 0.8) / 0.2) * 100}%` }} viewport={{ once: true }}
+                        transition={{ duration: 1.2, delay: 0.05 * i + 0.1 * k, ease: EASE }} className={`h-full rounded-full ${c}`} />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <p className="mt-5 text-xs text-slate-400">Bars start at 0.80. The lab model is slightly ahead on clean and motion-blurred frames; the robust model holds up when exposure or contrast shifts.</p>
-          </Spotlight>
-        </Reveal>
+                <span className="font-mono text-xs leading-4 text-slate-300"><span className="text-slate-100">{rob.toFixed(3)}</span><br />{lab.toFixed(3)}</span>
+              </div>
+            ))}
+          </div>
+        </StackCard>
       </div>
 
       <Reveal>
