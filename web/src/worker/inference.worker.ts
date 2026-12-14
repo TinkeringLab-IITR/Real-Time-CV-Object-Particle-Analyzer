@@ -49,7 +49,7 @@ async function createSession(model: Uint8Array): Promise<ort.InferenceSession> {
       return s
     } catch (e) {
       gpuNote = String((e as Error)?.message ?? e).slice(0, 300)
-      console.warn('[ParticleScope] WebGPU not used, falling back to WASM:', e)
+      console.warn('[Micra] WebGPU not used, falling back to WASM:', e)
     }
   }
   const s = await ort.InferenceSession.create(model, { ...opts, executionProviders: ['wasm'] })

@@ -95,3 +95,14 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 export const fmt = (v: number, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '–')
+
+/** Micra's mark: the micron sign in a round badge. */
+export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden className={className}>
+      <defs><linearGradient id="micra-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5eead4" /><stop offset="0.55" stopColor="#7dd3fc" /><stop offset="1" stopColor="#c4b5fd" /></linearGradient></defs>
+      <circle cx="16" cy="16" r="16" fill="url(#micra-g)" />
+      <path d="M11 9.5v16M11 18.5c0 3.2 1.8 4.9 4.4 4.9 2.8 0 4.6-2 4.6-5.2V9.5M20 18.4c0 3.6 0.9 5 3 5" fill="none" stroke="#04060c" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}

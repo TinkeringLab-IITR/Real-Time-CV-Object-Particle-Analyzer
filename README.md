@@ -5,7 +5,7 @@ A tool that finds particles in microscope images or video, measures each one (ar
 It has two parts that share one method:
 
 - **Python pipeline** (`src/particles.py`, notebooks): data preparation, an OpenCV baseline, YOLOv8n-seg fine-tuning, evaluation, and a command-line tool.
-- **Web app** (`web/`): the same pipeline running in the browser on the viewer's own device, for images, video files and a live microscope camera.
+- **Web app — Micra** (`web/`): the same pipeline running in the browser on the viewer's own device, for images, video files and a live microscope camera.
 
 Built for the Tinkering Lab IITR Winter Projects 2026.
 

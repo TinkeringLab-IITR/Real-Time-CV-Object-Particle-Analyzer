@@ -1,4 +1,4 @@
-# ParticleScope — web app
+# Micra — web app
 
 Real-time particle segmentation and size analysis that runs entirely in the browser. A YOLOv8n-seg model fine-tuned on the PolyS dataset is executed with ONNX Runtime Web (WebGPU when available, multi-threaded WebAssembly otherwise). Frames never leave the user's device.
 

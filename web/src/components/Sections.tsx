@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useScroll, useSpring } from 'motion/react'
-import { ArrowRight, ArrowUp, BarChart3, Binary, Camera, Cpu, Crosshair, Database, FolderGit2, Lock, Microscope, Ruler, ShieldCheck, Waves } from 'lucide-react'
+import { ArrowRight, ArrowUp, BarChart3, Binary, Camera, Cpu, Crosshair, Database, FolderGit2, Lock, Ruler, ShieldCheck, Waves } from 'lucide-react'
 import type { AppConfig, FrameParams, FrameResult } from '../lib/types'
 import { CountUp, Reveal, Spotlight, useTilt } from './fx'
 import { sizeColorCss } from '../lib/colormap'
 import { SelfTest } from './SelfTest'
-import { Eyebrow } from './ui'
+import { Eyebrow, Logo } from './ui'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -358,7 +358,7 @@ export function Footer({ config }: { config: AppConfig }) {
 
         <div className="mt-16 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-white/[0.08] py-6 text-sm text-slate-400">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-aurora text-slate-950"><Microscope className="h-4 w-4" /></span>
+            <Logo />
             <span>Built for the Tinkering Lab IITR Winter Projects 2026.</span>
           </div>
           <nav className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -368,7 +368,7 @@ export function Footer({ config }: { config: AppConfig }) {
         </div>
       </div>
       {/* the name, set as wide as the page and cut off by its lower edge */}
-      <div aria-hidden className="pointer-events-none -mb-[0.24em] select-none whitespace-nowrap text-center font-display text-[14.6vw] font-semibold leading-none tracking-[-0.05em] text-white/[0.06]">ParticleScope</div>
+      <div aria-hidden className="pointer-events-none -mb-[0.24em] select-none whitespace-nowrap text-center font-display text-[30vw] font-semibold leading-none tracking-[-0.05em] text-white/[0.06]">Micra</div>
     </footer>
   )
 }

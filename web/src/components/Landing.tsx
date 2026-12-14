@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react'
-import { ArrowDown, Camera, Menu, Microscope, Play, X } from 'lucide-react'
+import { ArrowDown, Camera, Menu, Play, X } from 'lucide-react'
 import { CountUp, Magnetic, Words, useTilt } from './fx'
 import { MiniPsd } from './Sections'
-import { Button, Eyebrow } from './ui'
+import { Button, Eyebrow, Logo } from './ui'
 
 const LINKS = [['Studio', '#studio'], ['How it works', '#how'], ['Accuracy', '#accuracy']] as const
 
@@ -35,10 +35,8 @@ export function Nav({ ready, status }: { ready: boolean; status: string }) {
       <motion.nav style={{ backgroundColor: bg, borderColor: border }}
         className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 overflow-hidden rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4">
         <a href="#top" className="group flex items-center gap-2.5">
-          <span className="relative grid h-8 w-8 place-items-center rounded-full bg-aurora text-slate-950 transition-transform duration-500 group-hover:rotate-[-14deg] group-hover:scale-110">
-            <Microscope className="h-4 w-4" />
-          </span>
-          <span className="font-display text-[15px] font-semibold tracking-tight text-white">ParticleScope</span>
+          <Logo className="h-8 w-8 transition-transform duration-500 group-hover:rotate-[-14deg] group-hover:scale-110" />
+          <span className="font-display text-[15px] font-semibold tracking-tight text-white">Micra</span>
         </a>
         <div className="hidden items-center gap-1 text-sm md:flex">
           {LINKS.map(([t, h]) => (
@@ -135,7 +133,7 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
 
         <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 1.05 }}
           className="mt-7 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-          Point ParticleScope at microscope images, a video or a live microscope camera. A fine-tuned segmentation model outlines each particle,
+          Point Micra at microscope images, a video or a live microscope camera. A fine-tuned segmentation model outlines each particle,
           sizes it in microns and builds the size distribution as frames arrive — entirely in your browser.
         </motion.p>
 
