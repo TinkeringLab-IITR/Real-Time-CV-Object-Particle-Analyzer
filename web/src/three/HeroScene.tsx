@@ -11,23 +11,26 @@ const SIZES = [
   { um: 400, r: 0.48, color: '#a78bfa' },
   { um: 500, r: 0.6, color: '#f0abfc' },
 ]
-const Z_NEAR = 1.6, Z_FAR = -9.5
+// The beads fill an upright cylinder that turns slowly about its own axis, so the whole field revolves in front
+// of the camera: beads come round the near side, cross the view and go round the back into the haze.
+const CZ = -4, R_FIELD = 9.5                      // axis position (depth) and radius of the cylinder
+const TURN = 0.07                                 // radians per second: one full turn in about 90 s
+const Z_NEAR = CZ + R_FIELD, Z_FAR = CZ - R_FIELD
 
 function rng(seed: number) {            // small deterministic generator, so the layout is the same on every visit
   let a = seed
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 }
 
-interface Bead { x: number; y: number; z: number; span: number; r: number; um: number; color: THREE.Color; phase: number; speed: number }
+interface Bead { rad: number; theta: number; y: number; span: number; r: number; um: number; color: THREE.Color; phase: number; speed: number }
 
 function makeBeads(n: number): Bead[] {
   const rand = rng(7)
   return Array.from({ length: n }, () => {
     const s = SIZES[rand() < 0.5 ? 0 : rand() < 0.5 ? 1 : rand() < 0.6 ? 2 : 3]
-    const z = Z_FAR + rand() * (Z_NEAR - Z_FAR)
-    const spread = 1 + (Z_NEAR - z) * 0.11                       // wider field further away
     return {
-      x: (rand() - 0.5) * 17 * spread, y: (rand() - 0.5) * 9.5 * spread, z, span: 9.5 * spread + 2.5,
+      rad: R_FIELD * Math.sqrt(rand()), theta: rand() * Math.PI * 2,      // square root: even density across the disc
+      y: (rand() - 0.5) * 17, span: 17,
       r: s.r * (0.94 + rand() * 0.12), um: s.um * (0.97 + rand() * 0.06), color: new THREE.Color(s.color),
       phase: rand() * Math.PI * 2, speed: 0.25 + rand() * 0.35,
     }
@@ -47,9 +50,10 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
   const frame = useRef<THREE.Group>(null)
   const light = useRef<THREE.PointLight>(null)
   const heat = useMemo(() => new Float32Array(beads.length), [beads])
-  const labelled = useMemo(() => beads.map((b, i) => ({ b, i })).filter(({ b }) => (small ? Math.abs(b.x) < 1.8 && b.y < -1.2 && b.y > -4 : b.x > 0.8 && b.x < 6.5 && Math.abs(b.y) < 2.8) && b.z > -7).slice(0, small ? 4 : 9), [beads, small])
+  const labelled = useMemo(() => beads.map((b, i) => ({ b, i })).filter(({ b }) => b.rad > 3 && Math.abs(b.y) < 3).slice(0, small ? 5 : 12), [beads, small])
   const labelRefs = useRef<(HTMLDivElement | null)[]>([])
   const anchorRefs = useRef<(THREE.Group | null)[]>([])
+  const pos = useMemo(() => new Float32Array(beads.length * 3), [beads])     // where each bead is this frame
   const dummy = useMemo(() => new THREE.Object3D(), [])
   const col = useMemo(() => new THREE.Color(), [])
   const glowTex = useMemo(() => {
@@ -70,11 +74,14 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
     if (!m || !gl) return
     for (let i = 0; i < beads.length; i++) {
       const b = beads[i]
-      const y = wrap(b.y + scroll, b.span) + Math.sin(t * b.speed + b.phase) * 0.22, x = b.x + Math.cos(t * b.speed * 0.7 + b.phase) * 0.14
-      const target = Math.exp(-(((b.z - zf) / 0.85) ** 2))
+      const a = b.theta + t * TURN                                  // angle round the axis
+      const x = Math.cos(a) * b.rad, z = CZ + Math.sin(a) * b.rad
+      const y = wrap(b.y + scroll, b.span) + Math.sin(t * b.speed + b.phase) * 0.22
+      pos[3 * i] = x; pos[3 * i + 1] = y; pos[3 * i + 2] = z
+      const target = Math.exp(-(((z - zf) / 0.85) ** 2))
       heat[i] += (target - heat[i]) * Math.min(1, dt * (target > heat[i] ? 9 : 1.6))     // light up fast, fade slowly
       const h = heat[i]
-      dummy.position.set(x, y, b.z); dummy.scale.setScalar(b.r * (1 + 0.1 * h)); dummy.updateMatrix()
+      dummy.position.set(x, y, z); dummy.scale.setScalar(b.r * (1 + 0.1 * h)); dummy.updateMatrix()
       m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.copy(DIM).lerp(b.color, h))
       dummy.scale.setScalar(b.r * 4.2 * h + 0.0001); dummy.updateMatrix()
       gl.setMatrixAt(i, dummy.matrix); gl.setColorAt(i, col.copy(b.color).multiplyScalar(0.8 * h))
@@ -85,8 +92,8 @@ function Beads({ beads, pointer, small }: { beads: Bead[]; pointer: React.RefObj
 
     labelled.forEach(({ b, i }, k) => {
       const a = anchorRefs.current[k], el = labelRefs.current[k]
-      if (a) a.position.set(b.x, wrap(b.y + scroll, b.span) + Math.sin(t * b.speed + b.phase) * 0.22 + b.r + 0.32, b.z)
-      if (el) { const h = Math.min(1, heat[i] * 1.6) * hero; el.style.opacity = String(h); el.style.transform = `translateY(${(1 - h) * 8}px) scale(${0.9 + 0.1 * h})` }
+      if (a) a.position.set(pos[3 * i], pos[3 * i + 1] + b.r + 0.32, pos[3 * i + 2])
+      if (el) { const h = Math.min(1, heat[i] * 1.6) * hero * (small || pos[3 * i] > 0.5 ? 1 : 0); el.style.opacity = String(h); el.style.transform = `translateY(${(1 - h) * 8}px) scale(${0.9 + 0.1 * h})` }
     })
 
     if (frame.current) { frame.current.position.z = zf; frame.current.visible = hero > 0.05 }
