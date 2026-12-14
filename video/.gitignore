@@ -1,0 +1,4 @@
+node_modules/
+out/
+# cut from a local screen recording, see README
+public/clips/
