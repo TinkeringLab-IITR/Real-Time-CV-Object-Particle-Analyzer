@@ -1,27 +1,53 @@
-import { motion, useScroll, useTransform } from 'motion/react'
-import { ArrowDown, Camera, Microscope, Play } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react'
+import { ArrowDown, Camera, Menu, Microscope, Play, X } from 'lucide-react'
 import { CountUp, Magnetic, Words, useTilt } from './fx'
 import { MiniPsd } from './Sections'
 import { Button, Eyebrow } from './ui'
 
+const LINKS = [['Studio', '#studio'], ['How it works', '#how'], ['Accuracy', '#accuracy']] as const
+
+/** The section that is crossing the middle of the window, or '' above the first and below the last. */
+function useActiveSection() {
+  const [active, setActive] = useState('')
+  useEffect(() => {
+    const seen = new Set<string>()
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => { const id = '#' + e.target.id; if (e.isIntersecting) seen.add(id); else seen.delete(id) })
+      setActive(LINKS.map(([, h]) => h).find((h) => seen.has(h)) ?? '')
+    }, { rootMargin: '-45% 0px -50% 0px' })
+    LINKS.forEach(([, h]) => { const el = document.querySelector(h); if (el) io.observe(el) })
+    return () => io.disconnect()
+  }, [])
+  return active
+}
+
 export function Nav({ ready, status }: { ready: boolean; status: string }) {
-  const { scrollY } = useScroll()
+  const { scrollY, scrollYProgress } = useScroll()
   const bg = useTransform(scrollY, [0, 120], ['rgba(4,6,12,0)', 'rgba(8,12,22,0.72)'])
   const border = useTransform(scrollY, [0, 120], ['rgba(255,255,255,0)', 'rgba(255,255,255,0.09)'])
+  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 26 })
+  const active = useActiveSection()
+  const [open, setOpen] = useState(false)       // phone menu
   return (
     <motion.header initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
       className="fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-6">
       <motion.nav style={{ backgroundColor: bg, borderColor: border }}
-        className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4">
-        <a href="#top" className="flex items-center gap-2.5">
-          <span className="relative grid h-8 w-8 place-items-center rounded-full bg-aurora text-slate-950">
+        className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 overflow-hidden rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4">
+        <a href="#top" className="group flex items-center gap-2.5">
+          <span className="relative grid h-8 w-8 place-items-center rounded-full bg-aurora text-slate-950 transition-transform duration-500 group-hover:rotate-[-14deg] group-hover:scale-110">
             <Microscope className="h-4 w-4" />
           </span>
           <span className="font-display text-[15px] font-semibold tracking-tight text-white">ParticleScope</span>
         </a>
-        <div className="hidden items-center gap-1 text-sm text-slate-300 md:flex">
-          {[['Studio', '#studio'], ['How it works', '#how'], ['Accuracy', '#accuracy']].map(([t, h]) => (
-            <a key={h} href={h} className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-white/5 hover:text-white">{t}</a>
+        <div className="hidden items-center gap-1 text-sm md:flex">
+          {LINKS.map(([t, h]) => (
+            <a key={h} href={h} aria-current={active === h ? 'true' : undefined}
+              className={`relative rounded-full px-3.5 py-1.5 transition-colors ${active === h ? 'text-white' : 'text-slate-300 hover:text-white'}`}>
+              {/* one highlight that slides to whichever section is on screen */}
+              {active === h && <motion.span layoutId="nav-on" transition={{ type: 'spring', stiffness: 380, damping: 32 }} className="absolute inset-0 rounded-full bg-white/10 ring-1 ring-inset ring-white/10" />}
+              <span className="relative">{t}</span>
+            </a>
           ))}
         </div>
         <div className="flex items-center gap-2">
@@ -33,8 +59,27 @@ export function Nav({ ready, status }: { ready: boolean; status: string }) {
             {status}
           </span>
           <a href="#studio" className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">Open studio</a>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Close menu' : 'Open menu'}
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-slate-100 md:hidden">
+            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
+        {/* how far down the page: a hairline along the lower edge */}
+        <motion.span aria-hidden style={{ scaleX: progress }} className="absolute inset-x-0 bottom-0 h-px origin-left bg-teal-300/80" />
       </motion.nav>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}
+            className="mx-auto mt-2 max-w-6xl rounded-3xl border border-white/10 bg-[#0b101d]/95 p-2 backdrop-blur-xl md:hidden">
+            {LINKS.map(([t, h]) => (
+              <a key={h} href={h} onClick={() => setOpen(false)}
+                className={`flex items-center justify-between rounded-2xl px-4 py-3 text-[15px] ${active === h ? 'bg-white/10 text-white' : 'text-slate-200'}`}>
+                {t}{active === h && <span className="h-1.5 w-1.5 rounded-full bg-teal-300" />}
+              </a>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.header>
   )
 }
