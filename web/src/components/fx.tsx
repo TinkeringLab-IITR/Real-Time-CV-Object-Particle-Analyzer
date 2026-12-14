@@ -84,12 +84,27 @@ export function Magnetic({ children, strength = 0.25, className }: { children: R
   )
 }
 
+/** Leans an element towards the pointer by up to `max` degrees. Spread the result on a motion element. */
+export function useTilt(max = 4) {
+  const reduce = useReducedMotion()
+  const rx = useSpring(0, { stiffness: 150, damping: 18 }), ry = useSpring(0, { stiffness: 150, damping: 18 })
+  return {
+    style: { rotateX: rx, rotateY: ry, transformPerspective: 1100 },
+    onMouseMove: (e: React.MouseEvent<HTMLElement>) => {
+      if (reduce) return
+      const r = e.currentTarget.getBoundingClientRect()
+      rx.set((0.5 - (e.clientY - r.top) / r.height) * 2 * max); ry.set(((e.clientX - r.left) / r.width - 0.5) * 2 * max)
+    },
+    onMouseLeave: () => { rx.set(0); ry.set(0) },
+  }
+}
+
 /** Glass card with a cursor-following glow and a slight 3D tilt. */
 export function Spotlight({ children, className = '', tilt = false }: { children: ReactNode; className?: string; tilt?: boolean }) {
   const reduce = useReducedMotion()
   const rx = useSpring(0, { stiffness: 150, damping: 18 }), ry = useSpring(0, { stiffness: 150, damping: 18 })
   return (
-    <motion.div className={`glass spotlight ${className}`} style={tilt ? { rotateX: rx, rotateY: ry, transformPerspective: 900 } : undefined}
+    <motion.div className={`glass spotlight lift ${className}`} style={tilt ? { rotateX: rx, rotateY: ry, transformPerspective: 900 } : undefined}
       onMouseMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
         const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height

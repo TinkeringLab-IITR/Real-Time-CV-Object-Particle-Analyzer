@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { BarChart3, Binary, Camera, Crosshair, Microscope, Ruler, ShieldCheck, Waves } from 'lucide-react'
 import type { AppConfig, FrameParams, FrameResult } from '../lib/types'
-import { CountUp, Reveal, Spotlight } from './fx'
+import { CountUp, Reveal, Spotlight, useTilt } from './fx'
 import { sizeColorCss } from '../lib/colormap'
 import { SelfTest } from './SelfTest'
 import { Eyebrow } from './ui'
@@ -78,7 +78,7 @@ function StepsStage() {
   return (
     <div className="relative mt-14">
       <div className="sticky top-24 h-[32rem] sm:h-[min(calc(100svh-8rem),46rem)]">
-        <div className="relative h-full overflow-hidden rounded-3xl border border-white/10 bg-ink-2">
+        <div className="relative h-full overflow-hidden rounded-3xl border border-white/10 bg-ink-2 shadow-[0_40px_90px_-35px_rgba(0,0,0,0.95)]">
           {STEPS.map((x, i) => (
             <div key={x.title} className={`absolute inset-x-0 top-0 h-[58%] transition-opacity duration-700 sm:inset-0 sm:h-auto ${i === cur ? 'opacity-100' : 'opacity-0'}`}>
               {x.img ? <StepMedia s={x} /> : <div className="grid h-full place-items-center p-10 sm:p-24"><MiniPsd /></div>}
@@ -156,9 +156,10 @@ const LIMITS: [string, string][] = [
 /** Wide card of the Accuracy stack: heading on the left, content on the right. Each later card sits a little lower,
  *  so the edges of the ones underneath stay visible. Opaque, because cards lie on top of each other. */
 function StackCard({ i, kicker, title, text, foot, children }: { i: number; kicker: string; title: string; text: React.ReactNode; foot?: string; children: React.ReactNode }) {
+  const tilt = useTilt(1.6)            // wide card: a small angle is enough
   return (
-    <article style={{ top: `${6.5 + i * 1.15}rem` }}
-      className="grid gap-8 rounded-3xl border border-white/10 bg-[#111729] p-7 shadow-[0_-18px_40px_-20px_rgba(0,0,0,0.8)] lg:sticky lg:min-h-[27rem] lg:grid-cols-[0.75fr_1.6fr] lg:items-center lg:gap-12 lg:p-10">
+    <motion.article {...tilt} style={{ ...tilt.style, top: `${6.5 + i * 1.15}rem` }}
+      className="lift grid gap-8 rounded-3xl border border-white/10 bg-[#111729] p-7 shadow-[0_-18px_40px_-20px_rgba(0,0,0,0.8),0_30px_60px_-30px_rgba(0,0,0,0.9)] lg:sticky lg:min-h-[27rem] lg:grid-cols-[0.75fr_1.6fr] lg:items-center lg:gap-12 lg:p-10">
       <div>
         <span className="font-mono text-xs uppercase tracking-[0.18em] text-teal-300">{kicker}</span>
         <h3 className="mt-2 font-display text-3xl font-medium leading-tight text-white">{title}</h3>
@@ -166,7 +167,7 @@ function StackCard({ i, kicker, title, text, foot, children }: { i: number; kick
         {foot && <p className="mt-5 text-xs leading-relaxed text-slate-400">{foot}</p>}
       </div>
       <div className="min-w-0">{children}</div>
-    </article>
+    </motion.article>
   )
 }
 
@@ -248,7 +249,7 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
       </div>
 
       <Reveal>
-        <div className="glass mt-4 rounded-3xl p-7">
+        <div className="glass lift mt-6 rounded-3xl p-7">
           <div className="flex flex-col gap-5">
             <div className="max-w-2xl">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><ShieldCheck className="h-5 w-5" /></span>
@@ -263,7 +264,7 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
       </Reveal>
 
       <Reveal>
-        <div className="glass mt-4 rounded-3xl p-7">
+        <div className="glass lift mt-6 rounded-3xl p-7">
           <h3 className="font-display text-xl font-medium text-white">Where it stops</h3>
           <p className="mt-1.5 max-w-2xl text-sm text-slate-300">Limits found while testing. They apply to every number on this page.</p>
           <ul className="mt-6 grid gap-x-10 gap-y-5 text-sm leading-relaxed text-slate-300 md:grid-cols-2">
