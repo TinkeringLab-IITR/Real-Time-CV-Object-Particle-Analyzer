@@ -161,7 +161,7 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 }
 
 /* While frames are analysed the model needs the GPU: pause every decorative loop (see App.tsx). */
-:root[data-analysing] *:not(.live-dot), :root[data-analysing] *::before, :root[data-analysing] *::after { animation-play-state: paused !important; }
+:root[data-analysing] *:not(.live-dot):not(.scanline), :root[data-analysing] *::before, :root[data-analysing] *::after { animation-play-state: paused !important; }
 
 /* The one indicator that keeps moving during analysis. It changes in two steps per cycle, so the browser
    draws two frames a second for it, not sixty. */
@@ -197,3 +197,7 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
                     radial-gradient(45% 55% at 0% 100%, rgb(45 212 191 / 0.11), transparent 70%),
                     linear-gradient(180deg, rgb(30 37 58 / 0.88), rgb(16 21 37 / 0.84));
 }
+
+/* Self-test: a line sweeping down the frame that is being analysed */
+.scanline { position: absolute; inset-inline: 0; top: 0; height: 2px; background: #5eead4; box-shadow: 0 0 12px 2px rgb(94 234 212 / 0.5); animation: scan 0.9s linear infinite; }
+@keyframes scan { from { top: 0 } to { top: 100% } }

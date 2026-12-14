@@ -143,14 +143,32 @@ const ROBUST: [string, number, number][] = [
   ['Motion blur 11 px', 0.946, 0.93],
 ]
 
+// Small line drawings for the limits: teal = measured, grey dashed = not measured
+const OK = 'fill-teal-300/10 stroke-teal-300', NO = 'fill-slate-400/10 stroke-slate-400 [stroke-dasharray:4_3]', LINE = 'fill-none stroke-slate-400'
+function Sketch({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <svg viewBox="0 0 120 72" aria-hidden className="h-[4.5rem] w-[7.5rem] [stroke-width:1.5]">
+      <clipPath id={id}><rect x="1" y="1" width="118" height="70" rx="8" /></clipPath>
+      <rect x="1" y="1" width="118" height="70" rx="8" className="fill-white/[0.03] stroke-white/20" />
+      <g clipPath={`url(#${id})`}>{children}</g>
+    </svg>
+  )
+}
+
 // Limits documented in notebook 13 (counting, border, large beads) and found in use (image type, scale)
-const LIMITS: [string, string][] = [
-  ['Microscope images only', 'The model was trained on dark, sharp spheres on a bright field. On everyday photos or a webcam scene it misses real objects and reports false ones.'],
-  ['Sharp particles only', 'Out-of-focus particles are ignored on purpose, so the particle count is a count of measured particles, not a concentration.'],
-  ['Particles at the frame border', 'Particles cut by the border, or within a few pixels of it, are skipped. On the test frames this is the main reason the count ran 9% low (345 of 380).'],
-  ['Large particles', 'At this magnification a 500 µm bead fills most of the frame height and rarely fits in view, so few are measured.'],
-  ['Scale', 'Microns per pixel belong to one microscope and magnification. Sizes from another setup are wrong until it is calibrated with particles of known size.'],
-  ['Video and live view', 'A particle that moves is measured again in each frame it appears in; only particles that have not moved since the previous frame are skipped. The count is therefore not a number of distinct particles.'],
+const LIMITS: [string, string, React.ReactNode][] = [
+  ['Microscope images only', 'The model was trained on dark, sharp spheres on a bright field. On everyday photos or a webcam scene it misses real objects and reports false ones.',
+    <Sketch id="lim-a"><polyline points="12,60 42,30 60,46 76,34 108,60" className={LINE} /><circle cx="92" cy="18" r="6" className={LINE} /><line x1="14" y1="10" x2="106" y2="62" className="stroke-amber-300/80" /></Sketch>],
+  ['Sharp particles only', 'Out-of-focus particles are ignored on purpose, so the particle count is a count of measured particles, not a concentration.',
+    <Sketch id="lim-b"><circle cx="38" cy="36" r="17" className={OK} /><circle cx="84" cy="36" r="17" className="fill-slate-400/40" style={{ filter: 'blur(4px)' }} /></Sketch>],
+  ['Particles at the frame border', 'Particles cut by the border, or within a few pixels of it, are skipped. On the test frames this is the main reason the count ran 9% low (345 of 380).',
+    <Sketch id="lim-c"><circle cx="46" cy="40" r="15" className={OK} /><circle cx="112" cy="26" r="17" className={NO} /><circle cx="78" cy="-4" r="13" className={NO} /></Sketch>],
+  ['Large particles', 'At this magnification a 500 µm bead fills most of the frame height and rarely fits in view, so few are measured.',
+    <Sketch id="lim-d"><circle cx="64" cy="44" r="42" className={NO} /></Sketch>],
+  ['Scale', 'Microns per pixel belong to one microscope and magnification. Sizes from another setup are wrong until it is calibrated with particles of known size.',
+    <Sketch id="lim-e"><path d="M16 48H104M16 40v8M38 44v4M60 40v8M82 44v4M104 40v8" className={LINE} /><text x="60" y="28" textAnchor="middle" className="fill-teal-200 stroke-none font-mono text-[11px]">0.80 µm/px</text></Sketch>],
+  ['Video and live view', 'A particle that moves is measured again in each frame it appears in; only particles that have not moved since the previous frame are skipped. The count is therefore not a number of distinct particles.',
+    <Sketch id="lim-f"><circle cx="30" cy="32" r="13" className={OK} opacity=".3" /><circle cx="58" cy="32" r="13" className={OK} opacity=".6" /><circle cx="86" cy="32" r="13" className={OK} /><path d="M24 60H94M88 55l6 5-6 5" className={LINE} /></Sketch>],
 ]
 
 /** Wide card of the Accuracy stack: heading on the left, content on the right. Each later card sits a little lower,
@@ -249,31 +267,34 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
       </div>
 
       <Reveal>
-        <div className="glass lift mt-6 rounded-3xl p-7">
-          <div className="flex flex-col gap-5">
-            <div className="max-w-2xl">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><ShieldCheck className="h-5 w-5" /></span>
-              <h3 className="mt-4 font-display text-xl font-medium text-white">Check it on your own device</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
-                Runs the {config.samples.length} sample frames through both models in this tab and compares every measured particle with the Python reference. Takes a few seconds.
-              </p>
-            </div>
-            <div className="min-w-0 flex-1"><SelfTest config={config} analyze={analyze} ensureModel={ensureModel} /></div>
-          </div>
+        <div className="glass lift mt-6 rounded-3xl p-7 lg:p-10">
+          <SelfTest config={config} analyze={analyze} ensureModel={ensureModel}>
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><ShieldCheck className="h-5 w-5" /></span>
+            <h3 className="mt-4 font-display text-3xl font-medium leading-tight text-white">Check it on your own device</h3>
+            <p className="mt-3 text-[15px] leading-relaxed text-slate-300">
+              Runs these {config.samples.length} sample frames through both models in this tab and compares every measured particle with the Python reference. Takes a few seconds.
+            </p>
+          </SelfTest>
         </div>
       </Reveal>
 
-      <Reveal>
-        <div className="glass lift mt-6 rounded-3xl p-7">
-          <h3 className="font-display text-xl font-medium text-white">Where it stops</h3>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-300">Limits found while testing. They apply to every number on this page.</p>
-          <ul className="mt-6 grid gap-x-10 gap-y-5 text-sm leading-relaxed text-slate-300 md:grid-cols-2">
-            {LIMITS.map(([head, text]) => (
-              <li key={head} className="border-l border-white/10 pl-4"><span className="block font-medium text-slate-200">{head}</span>{text}</li>
-            ))}
-          </ul>
-        </div>
+      <Reveal className="mt-20">
+        <h3 className="font-display text-3xl font-medium text-white">Where it stops</h3>
+        <p className="mt-2 max-w-2xl text-[15px] text-slate-300">Limits found while testing. They apply to every number on this page.</p>
       </Reveal>
+      <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {LIMITS.map(([head, text, sketch], i) => (
+          <li key={head}>
+            <Reveal delay={(i % 3) * 0.08} className="h-full">
+              <div className="glass lift h-full rounded-3xl p-6">
+                {sketch}
+                <h4 className="mt-5 font-display text-lg font-medium text-white">{head}</h4>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{text}</p>
+              </div>
+            </Reveal>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
