@@ -161,3 +161,26 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 @media (min-width: 1024px) {
   .viewer-col { width: min(calc(min(100vw, 1400px) - 28.5rem), calc((100svh - 14rem - var(--strip, 0rem)) * var(--ar, 1.328))); min-width: 26rem; }
 }
+
+/* ---------- studio colour ----------
+   Three colours, each with one meaning: teal = the median and the particle count, sky = D10, violet = D90.
+   A figure's label, the rule above it and its marker in the chart share the colour. Numbers stay white. */
+#instrument { --c-n: #5eead4; --c-d10: #7dd3fc; --c-d90: #c4b5fd; }
+#instrument .ro-label { color: var(--c-n); }
+#instrument .ro-d50 { border-left: 3px solid var(--c-n); padding-left: 0.9rem; }
+#instrument .ro-stat[data-k="n"] { --c: var(--c-n); }
+#instrument .ro-stat[data-k="d10"] { --c: var(--c-d10); }
+#instrument .ro-stat[data-k="d90"] { --c: var(--c-d90); }
+#instrument .ro-stat[data-k] { box-shadow: inset 0 2px 0 var(--c); }
+#instrument .ro-stat[data-k] dt { color: var(--c); }
+#instrument [data-m="D10"] text { fill: var(--c-d10); }
+#instrument [data-m="D10"] line { stroke: var(--c-d10); }
+#instrument [data-m="D90"] text { fill: var(--c-d90); }
+#instrument [data-m="D90"] line { stroke: var(--c-d90); }
+#instrument .strip-on { border-color: var(--c-n); }
+/* soft washes in two corners of the panel, over the usual card surface */
+#instrument > .glass {
+  background-image: radial-gradient(55% 60% at 100% 0%, rgb(56 189 248 / 0.11), transparent 70%),
+                    radial-gradient(45% 55% at 0% 100%, rgb(45 212 191 / 0.11), transparent 70%),
+                    linear-gradient(180deg, rgb(30 37 58 / 0.88), rgb(16 21 37 / 0.84));
+}

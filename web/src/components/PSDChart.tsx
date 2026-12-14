@@ -88,7 +88,7 @@ export function PSDChart({ bins, summary, maxUm, nominal, weighted, height }: Pr
         {summary.n > 0 && <polyline points={`${x(0)},${yc(0)} ${cum.join(' ')}`} fill="none" className="pointer-events-none stroke-slate-200/70" strokeWidth={1.5} />}
 
         {markers.map(([name, v], i) => (
-          <g key={name} className="pointer-events-none">
+          <g key={name} data-m={name} className="pointer-events-none">
             <line x1={x(v)} x2={x(v)} y1={M.t - 4} y2={M.t + ih} strokeDasharray="3 4" className={name === 'D50' ? 'stroke-cyan-300' : 'stroke-slate-400/60'} />
             <text x={x(v) + labelShift(markers, i, x)} y={M.t - 10} textAnchor="middle" className={`text-[10px] font-semibold ${name === 'D50' ? 'fill-cyan-300' : 'fill-slate-400'}`}>{name}</text>
           </g>

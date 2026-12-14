@@ -34,8 +34,8 @@ export function Readouts(p: Props) {
     <aside className="flex min-w-0 flex-col max-lg:border-t max-lg:border-white/10 max-lg:pt-4 lg:border-l lg:border-white/10 lg:pl-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-400">Median diameter</div>
-          <div className="mt-2 flex items-baseline gap-2">
+          <div className="ro-label text-[11px] font-medium uppercase tracking-[0.18em] text-slate-400">Median diameter</div>
+          <div className="ro-d50 mt-2 flex items-baseline gap-2">
             <LiveNumber value={s.d50} className="font-display text-[4.5rem] font-medium leading-[0.9] tracking-[-0.045em] text-white xl:text-[5.5rem]" />
             <span className="font-display text-2xl text-slate-500">µm</span>
           </div>
@@ -47,9 +47,9 @@ export function Readouts(p: Props) {
 
       {/* ruled grid, like the read-out of a bench instrument */}
       <dl className="mt-5 grid grid-cols-3 border-y border-white/10 [&>div:not(:nth-child(3n+1))]:border-l [&>div:not(:nth-child(3n+1))]:border-white/10 [&>div:not(:nth-child(3n+1))]:pl-4 [&>div:nth-child(n+4)]:border-t [&>div:nth-child(n+4)]:border-white/10">
-        <Stat label="Particles"><LiveNumber value={s.n} decimals={0} /></Stat>
-        <Stat label="D10" unit="µm"><LiveNumber value={s.d10} /></Stat>
-        <Stat label="D90" unit="µm"><LiveNumber value={s.d90} /></Stat>
+        <Stat k="n" label="Particles"><LiveNumber value={s.n} decimals={0} /></Stat>
+        <Stat k="d10" label="D10" unit="µm"><LiveNumber value={s.d10} /></Stat>
+        <Stat k="d90" label="D90" unit="µm"><LiveNumber value={s.d90} /></Stat>
         <Stat label="Aspect ratio">{fmt(s.meanAR, 2)}</Stat>
         <Stat label="Mean" unit="µm">{fmt(s.mean)}</Stat>
         <Stat label="Std. dev." unit="µm">{fmt(s.sd)}</Stat>
@@ -81,9 +81,9 @@ export function Readouts(p: Props) {
   )
 }
 
-function Stat({ label, unit, children }: { label: string; unit?: string; children: React.ReactNode }) {
+function Stat({ label, unit, k, children }: { label: string; unit?: string; k?: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 py-3">
+    <div className="ro-stat min-w-0 py-3" data-k={k}>
       <dt className="text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500">{label}</dt>
       <dd className="mt-1 truncate font-display text-[1.6rem] font-medium leading-none tabular-nums tracking-tight text-slate-100">
         {children}{unit && <span className="ml-1 font-sans text-xs font-normal text-slate-500">{unit}</span>}

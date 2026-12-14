@@ -386,7 +386,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                           <button key={x.file} type="button" onClick={() => pickSample(k)} disabled={!ready} title={x.note}
                             aria-label={`Analyse sample frame ${k + 1}, ${x.nominal_um} micron beads`} aria-pressed={k === demoIdx}
                             className={`group relative aspect-[4/3] min-w-[64px] flex-1 overflow-hidden rounded-lg border transition disabled:opacity-50 ${
-                              k === demoIdx ? 'border-white opacity-100' : 'border-white/10 opacity-70 hover:border-white/40 hover:opacity-100'}`}>
+                              k === demoIdx ? 'strip-on border-white opacity-100' : 'border-white/10 opacity-70 hover:border-white/40 hover:opacity-100'}`}>
                             <img src={`/${x.file.replace('samples/', 'samples/thumbs/').replace('.png', '.jpg')}`} alt="" loading="lazy" className="h-full w-full object-cover" />
                             <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-slate-950/90 to-transparent px-1.5 pb-1 pt-3 font-mono text-[10px] text-slate-100">
                               {x.nominal_um} µm
