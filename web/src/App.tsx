@@ -83,6 +83,8 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   const streamRef = useRef<MediaStream | null>(null)
   const sampleBitmaps = useRef<ImageBitmap[]>([])
   const [demoNote, setDemoNote] = useState('')
+  const [demoIdx, setDemoIdx] = useState(-1)                       // sample frame on screen (filmstrip highlight)
+  const [demoCounts, setDemoCounts] = useState<Record<number, number>>({})   // particles measured per sample frame
   const [repeats, setRepeats] = useState(0)
   const prevOk = useRef<Particle[] | null>(null)         // measurable particles of the previous video / live frame
   const [cams, setCams] = useState<MediaDeviceInfo[]>([])
@@ -172,19 +174,31 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
     return sampleBitmaps.current
   }
 
+  /** Analyse sample frame k and mark it in the filmstrip. */
+  const runSample = async (k: number, bmps: ImageBitmap[]) => {
+    const b = bmps[k], sample = config.samples[k]
+    const r = await process(b, b.width, b.height, `demo:${sample.folder}`)
+    setDemoIdx(k); setDemoNote(sample.note ?? '')
+    setDemoCounts((c) => ({ ...c, [k]: r.particles.filter((q) => q.status === 'ok').length }))
+  }
+
   const startDemo = async () => {
     stop(); setSource('demo'); setNotice('')
+    const gen = ++loopGen.current
     runningRef.current = true; setRunning(true)
     const bmps = await loadSamples()
-    for (let i = 0; runningRef.current; i++) {
+    for (let i = Math.max(0, demoIdx + 1); runningRef.current && gen === loopGen.current; i++) {
       const t0 = performance.now()
-      const b = bmps[i % bmps.length]
-      const sample = config.samples[i % bmps.length]
-      await process(b, b.width, b.height, `demo:${sample.folder}`)
-      setDemoNote(sample.note ?? '')
+      await runSample(i % bmps.length, bmps)
       const dt = performance.now() - t0
       if (dt < 450) await sleep(450 - dt)          // let each frame be seen
     }
+  }
+
+  /** Filmstrip click: stop the stream and analyse just that frame. */
+  const pickSample = async (k: number) => {
+    stop(); ++loopGen.current; setSource('demo'); setNotice('')
+    try { await runSample(k, await loadSamples()) } catch (e) { setNotice(`Analysis stopped: ${(e as Error).message}`) }
   }
 
   const runImages = async (list: File[]) => {
@@ -263,7 +277,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   }
 
   const switchSource = (x: Source) => { stop(); setSource(x); setNotice(''); prevOk.current = null }
-  const reset = () => { setSession([]); setFrames(0); frameNo.current = 0; stamps.current = []; setFps(0); setRepeats(0); prevOk.current = null }
+  const reset = () => { setDemoCounts({}); setSession([]); setFrames(0); frameNo.current = 0; stamps.current = []; setFps(0); setRepeats(0); prevOk.current = null }
 
   // statistics
   const frameOk = useMemo(() => shown?.result.particles.filter((p) => p.status === 'ok') ?? [], [shown])
@@ -362,10 +376,26 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
                 </div>
 
                 <div className="grid gap-3 sm:gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">
-                  <div className="viewer-col min-w-0" style={{ ['--ar' as string]: shown ? shown.bitmap.width / shown.bitmap.height : 1360 / 1024 }}>
+                  <div className="viewer-col min-w-0" style={{ ['--ar' as string]: shown ? shown.bitmap.width / shown.bitmap.height : 1360 / 1024, ['--strip' as string]: source === 'demo' ? '5.5rem' : '0rem' }}>
                     <Viewer image={shown?.bitmap ?? null} result={shown?.result ?? null} umPerPx={s.umPerPx} maxUm={s.maxUm}
                       showMasks={s.showMasks} showLabels={s.showLabels} hovered={hovered} onHover={setHovered} busy={busy} live={running && source !== 'images'}
                       placeholder={<Placeholder ready={ready} progress={model?.progress ?? 0} onDemo={startDemo} />} />
+                    {source === 'demo' && (
+                      <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Sample frames">
+                        {config.samples.map((x, k) => (
+                          <button key={x.file} type="button" onClick={() => pickSample(k)} disabled={!ready} title={x.note}
+                            aria-label={`Analyse sample frame ${k + 1}, ${x.nominal_um} micron beads`} aria-pressed={k === demoIdx}
+                            className={`group relative aspect-[4/3] min-w-[64px] flex-1 overflow-hidden rounded-xl border transition disabled:opacity-50 ${
+                              k === demoIdx ? 'border-teal-300 ring-2 ring-teal-300/40' : 'border-white/10 opacity-70 hover:border-white/40 hover:opacity-100'}`}>
+                            <img src={`/${x.file.replace('samples/', 'samples/thumbs/').replace('.png', '.jpg')}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                            <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-slate-950/75 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                              {x.nominal_um} µm
+                              {k in demoCounts && <span className={demoCounts[k] ? 'text-teal-300' : 'text-slate-400'}>{demoCounts[k]}</span>}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <video ref={videoRef} muted playsInline controls={source === 'video'}
                       className={`mt-3 max-h-36 rounded-2xl border border-white/10 ${(source === 'video' && videoName) || (source === 'camera' && running) ? '' : 'hidden'}`} />
                     {source === 'images' && files.length > 0 && (
@@ -453,7 +483,10 @@ function FilePick({ accept, multiple, onPick, children }: { accept: string; mult
 
 function Placeholder({ ready, progress, onDemo }: { ready: boolean; progress: number; onDemo: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-5 px-6 text-center">
+    <>
+    {/* a real frame, dimmed, so the idle viewer shows what belongs here */}
+    <img src="/steps/1_capture.jpg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+    <div className="relative flex flex-col items-center gap-5 px-6 text-center">
       <div className="relative grid h-20 w-20 place-items-center">
         <span className="absolute inset-0 animate-pulse-ring rounded-full border border-teal-300/50" />
         <span className="absolute inset-0 animate-pulse-ring rounded-full border border-teal-300/40 [animation-delay:1.2s]" />
@@ -463,18 +496,19 @@ function Placeholder({ ready, progress, onDemo }: { ready: boolean; progress: nu
         <>
           <div>
             <p className="font-display text-xl font-medium text-white">Ready when you are</p>
-            <p className="mt-1.5 max-w-sm text-sm text-slate-400">Start the demo stream, drop images or a video anywhere, or connect a microscope camera.</p>
+            <p className="mt-1.5 max-w-sm text-sm text-slate-300">Start the demo stream or pick a frame below. You can also drop your own images or a video anywhere on the page.</p>
           </div>
           <Button variant="primary" onClick={onDemo}><Play className="h-4 w-4 fill-current" />Start demo stream</Button>
         </>
       ) : (
         <div className="w-60">
-          <p className="mb-3 text-sm text-slate-300">{progress >= 1 ? 'Preparing the model on this device…' : 'Downloading the model (13 MB, once)…'}</p>
+          <p className="mb-3 text-sm text-slate-200">{progress >= 1 ? 'Preparing the model on this device…' : 'Downloading the model (13 MB, once)…'}</p>
           <div className="h-1 overflow-hidden rounded-full bg-white/10">
             <div className="bg-aurora h-full rounded-full transition-all duration-500" style={{ width: `${Math.round(100 * progress)}%` }} />
           </div>
         </div>
       )}
     </div>
+    </>
   )
 }

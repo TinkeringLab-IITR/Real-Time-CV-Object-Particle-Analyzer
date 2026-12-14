@@ -155,8 +155,9 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 .live-dot { animation: blink 1.2s steps(1, end) infinite; }
 
 /* Studio: on wide screens the frame is sized to fit the window height, so the image, the numbers and the
-   live distribution are all visible together. --ar = frame width / height. */
+   live distribution are all visible together. --ar = frame width / height, --strip = height kept free for the
+   sample filmstrip under the frame. */
 .viewer-col { width: 100%; }
 @media (min-width: 1024px) {
-  .viewer-col { width: min(calc(min(100vw, 1400px) - 28.5rem), calc((100svh - 14rem) * var(--ar, 1.328))); min-width: 26rem; }
+  .viewer-col { width: min(calc(min(100vw, 1400px) - 28.5rem), calc((100svh - 14rem - var(--strip, 0rem)) * var(--ar, 1.328))); min-width: 26rem; }
 }
