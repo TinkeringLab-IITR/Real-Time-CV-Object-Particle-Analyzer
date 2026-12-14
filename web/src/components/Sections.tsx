@@ -35,7 +35,7 @@ const STEPS = [
 const TEST_PSD = [0, 0, 0, 0, 0, 0, 4, 283, 0, 2, 0, 0, 0, 0, 8, 12, 1, 0, 4, 10, 12, 6, 2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 /** Small histogram for the last step card. Square-root height, so the few large beads stay visible next to 283 small ones. */
-function MiniPsd() {
+export function MiniPsd() {
   const max = Math.sqrt(Math.max(...TEST_PSD))
   return (
     <svg viewBox="0 0 350 150" className="h-full w-full" role="img" aria-label="Size distribution of the 345 beads measured on the test frames: most near 150 microns, smaller groups near 300 and 400">

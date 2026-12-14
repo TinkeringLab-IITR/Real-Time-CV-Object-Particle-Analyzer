@@ -1,6 +1,7 @@
 import { motion, useScroll, useTransform } from 'motion/react'
 import { ArrowDown, Camera, Microscope, Play } from 'lucide-react'
-import { CountUp, Magnetic, Words } from './fx'
+import { CountUp, Magnetic, Words, useTilt } from './fx'
+import { MiniPsd } from './Sections'
 import { Button, Eyebrow } from './ui'
 
 export function Nav({ ready, status }: { ready: boolean; status: string }) {
@@ -38,6 +39,35 @@ export function Nav({ ready, status }: { ready: boolean; status: string }) {
   )
 }
 
+/** Wide screens: a round "eyepiece" beside the headline with a real test frame as the model outlines it, and two read-outs. */
+function Lens() {
+  const tilt = useTilt(5)
+  return (
+    <motion.div initial={{ opacity: 0, scale: 0.88 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1.3, delay: 0.9, ease: [0.16, 1, 0.3, 1] }}
+      className="absolute right-8 top-[54%] hidden h-[clamp(20rem,27vw,25rem)] w-[clamp(20rem,27vw,25rem)] -translate-y-1/2 xl:block">
+      <motion.div {...tilt} className="relative h-full w-full">
+        {/* graduated rim, turning slowly */}
+        <svg viewBox="0 0 200 200" aria-hidden className="absolute -inset-5 animate-[spin_90s_linear_infinite] text-white/35">
+          <circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="0.6 5.56" />
+          <circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" strokeWidth="7" strokeDasharray="0.8 50.51" />
+        </svg>
+        <div className="relative h-full w-full overflow-hidden rounded-full border border-white/25 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95)]">
+          <img src="/steps/3_segment.jpg" alt="Microscope frame with five beads outlined by the model" width={680} height={512} className="h-full w-full object-cover brightness-[0.82]" />
+          <span className="absolute inset-x-0 h-0.5 animate-[scan_3.2s_linear_infinite] bg-teal-300/60" />
+          <div className="absolute inset-0 rounded-full shadow-[inset_0_0_70px_22px_rgba(4,6,12,0.7)]" />
+        </div>
+        <div className="glass absolute -left-10 top-8 flex items-center gap-2 rounded-full px-3.5 py-2 font-mono text-[11px] text-slate-100">
+          <span className="live-dot h-2 w-2 rounded-full bg-emerald-400" /> 5 particles outlined
+        </div>
+        <div className="glass absolute -bottom-6 -left-12 w-48 rounded-2xl p-3">
+          <div className="h-16"><MiniPsd /></div>
+          <p className="mt-1 font-mono text-[10px] text-slate-300">345 beads · test frames</p>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () => void }) {
   const { scrollY } = useScroll()
   const y = useTransform(scrollY, [0, 700], [0, 140])
@@ -45,7 +75,7 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
   return (
     <section id="top" className="relative flex min-h-[100svh] items-center overflow-hidden">
       {/* veil: keeps the headline readable over the bead scene (which is a page-wide layer, see App.tsx) */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_18%_50%,rgba(4,6,12,0.86),transparent_70%)] max-md:bg-[linear-gradient(180deg,rgba(4,6,12,0.82)_0%,rgba(4,6,12,0.55)_55%,transparent_80%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_18%_50%,rgba(4,6,12,0.9),transparent_72%)] max-md:bg-[linear-gradient(180deg,rgba(4,6,12,0.82)_0%,rgba(4,6,12,0.55)_55%,transparent_80%)]" />
 
       <motion.div style={{ y, opacity: fade }} className="relative mx-auto w-full max-w-6xl px-5 pb-24 pt-32 sm:px-8">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.35 }}>
@@ -83,6 +113,7 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
             </div>
           ))}
         </motion.dl>
+        <Lens />
       </motion.div>
 
       <motion.a href="#studio" style={{ opacity: fade }}
