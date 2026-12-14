@@ -34,10 +34,10 @@ export function SettingsPanel({ config, s, set, medianPx, nMeasured }: Props) {
     <div>
       <div className="space-y-5">
         <div>
-          <div className="mb-1.5 flex items-center gap-1.5 text-xs text-slate-400"><Cpu className="h-3.5 w-3.5" /> Model</div>
+          <div className="mb-1.5 flex items-center gap-1.5 text-xs text-ink-2"><Cpu className="h-3.5 w-3.5" /> Model</div>
           <Segmented value={s.modelKey} onChange={(k) => set({ modelKey: k, conf: config.models[k].conf, umPerPx: config.models[k].um_per_px })}
             options={Object.entries(config.models).map(([k, m]) => ({ value: k, label: k === 'robust' ? 'Robust' : 'Lab', title: m.label }))} />
-          <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
+          <p className="mt-1.5 text-[11px] leading-snug text-ink-3">
             {s.modelKey === 'robust'
               ? 'Trained with lighting, contrast, noise and blur augmentation — for live cameras.'
               : 'Best on evenly lit microscope frames like the training set.'}
@@ -50,24 +50,24 @@ export function SettingsPanel({ config, s, set, medianPx, nMeasured }: Props) {
 
         <div>
           <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5 text-slate-400"><Ruler className="h-3.5 w-3.5" /> Scale</span>
+            <span className="flex items-center gap-1.5 text-ink-2"><Ruler className="h-3.5 w-3.5" /> Scale</span>
             {calibrated && (
-              <button type="button" className="flex items-center gap-1 text-[11px] text-cyan-300 hover:text-cyan-200"
+              <button type="button" className="flex items-center gap-1 text-[11px] text-accent hover:text-accent"
                 onClick={() => set({ umPerPx: model.um_per_px })}><RotateCcw className="h-3 w-3" /> PolyS default</button>
             )}
           </div>
           <div className="flex items-center gap-2">
             <input type="number" step={0.001} min={0.01} value={Number(s.umPerPx.toFixed(4))}
               onChange={(e) => Number(e.target.value) > 0 && set({ umPerPx: Number(e.target.value) })}
-              className="w-full rounded-lg border border-white/10 bg-slate-950/60 px-2.5 py-1.5 font-mono text-sm text-slate-100 outline-none focus:border-cyan-400/50" />
-            <span className="shrink-0 text-xs text-slate-500">µm / px</span>
+              className="w-full rounded-lg border border-line bg-ink/[0.04] px-2.5 py-1.5 font-mono text-sm text-ink outline-none focus:border-accent" />
+            <span className="shrink-0 text-xs text-ink-3">µm / px</span>
           </div>
-          <div className="mt-2 rounded-lg border border-dashed border-white/10 p-2.5">
-            <p className="mb-2 text-[11px] text-slate-500">Different microscope? Image beads of a known size, then:</p>
+          <div className="mt-2 rounded-lg border border-dashed border-line p-2.5">
+            <p className="mb-2 text-[11px] text-ink-3">Different microscope? Image beads of a known size, then:</p>
             <div className="flex items-center gap-2">
               <input type="number" min={1} value={known} onChange={(e) => setKnown(Number(e.target.value))}
-                className="w-20 rounded-lg border border-white/10 bg-slate-950/60 px-2 py-1 font-mono text-xs text-slate-100 outline-none" />
-              <span className="text-xs text-slate-500">µm</span>
+                className="w-20 rounded-lg border border-line bg-ink/[0.04] px-2 py-1 font-mono text-xs text-ink outline-none" />
+              <span className="text-xs text-ink-3">µm</span>
               <Button disabled={!nMeasured || !(known > 0)} onClick={() => set({ umPerPx: known / medianPx })}
                 title="Scale = known size ÷ median measured diameter (pixels) of the session">
                 <span className="text-xs">Calibrate ({nMeasured})</span>
@@ -76,7 +76,7 @@ export function SettingsPanel({ config, s, set, medianPx, nMeasured }: Props) {
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-white/5 pt-3">
+        <div className="space-y-3 border-t border-ink/[0.07] pt-3">
           <Toggle label="Adaptive denoise" hint="Blurs only frames noisier than the training images" checked={s.denoise} onChange={(v) => set({ denoise: v })} />
           <Toggle label="Mask overlay" checked={s.showMasks} onChange={(v) => set({ showMasks: v })} />
           <Toggle label="Size labels" checked={s.showLabels} onChange={(v) => set({ showLabels: v })} />
@@ -84,9 +84,9 @@ export function SettingsPanel({ config, s, set, medianPx, nMeasured }: Props) {
           <Toggle label="Edge correction" hint="Weights large particles up: they are cut by the frame border more often" checked={s.edgeCorrection} onChange={(v) => set({ edgeCorrection: v })} />
         </div>
 
-        <div className="space-y-3 border-t border-white/5 pt-3">
+        <div className="space-y-3 border-t border-ink/[0.07] pt-3">
           <div>
-            <div className="mb-1.5 text-xs text-slate-400">Model input (long side)</div>
+            <div className="mb-1.5 text-xs text-ink-2">Model input (long side)</div>
             <Segmented size="sm" value={String(s.longSide)} onChange={(v) => set({ longSide: Number(v) })}
               options={[{ value: '1024', label: '1024 · accurate' }, { value: '800', label: '800' }, { value: '640', label: '640 · fast' }]} />
           </div>

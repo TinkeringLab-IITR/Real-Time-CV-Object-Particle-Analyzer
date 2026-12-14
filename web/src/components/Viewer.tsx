@@ -56,12 +56,12 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
     const lut = new Uint8ClampedArray(4 * (n + 1) * 2)            // [fill rgba, edge rgba] per label
     for (const p of result.particles) {
       const hot = p.label === hovered
-      const [r, g, b] = p.status === 'ok' ? sizeColor((p.eq_diam_px * umPerPx) / maxUm) : [148, 163, 184]
-      const fillA = p.status === 'small' ? 0 : hot ? 150 : p.status === 'ok' ? 80 : 40
+      const [r, g, b] = p.status === 'ok' ? sizeColor((p.eq_diam_px * umPerPx) / maxUm) : [110, 116, 126]
+      const fillA = p.status === 'small' ? 0 : hot ? 150 : p.status === 'ok' ? 95 : 40
       const edgeA = p.status === 'small' ? 0 : 255
       const o = 8 * p.label
       lut.set([r, g, b, fillA], o)
-      lut.set(hot ? [255, 255, 255, 255] : [r, g, b, edgeA], o + 4)
+      lut.set(hot ? [22, 24, 28, 255] : [r, g, b, edgeA], o + 4)          // hovered: ink outline
     }
     const img = ctx.createImageData(w, h)
     const d = img.data
@@ -95,9 +95,9 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
       const s = `${(p.eq_diam_px * umPerPx).toFixed(0)} µm`
       const tw = ctx.measureText(s).width + 10 * scale
       const y = p.bbox[1] - 2 * fs > 0 ? p.bbox[1] - fs : p.cy                 // above the bead, or on it near the top edge
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.78)'
+      ctx.fillStyle = 'rgba(22, 24, 28, 0.86)'
       ctx.beginPath(); ctx.roundRect(p.cx - tw / 2, y - fs * 0.75, tw, fs * 1.5, 4 * scale); ctx.fill()
-      ctx.fillStyle = '#e2e8f0'
+      ctx.fillStyle = '#ffffff'
       ctx.fillText(s, p.cx, y)
     }
   }, [result, showLabels, umPerPx])
@@ -135,7 +135,7 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
 
   const aspect = image ? `${image.width} / ${image.height}` : '1360 / 1024'
   return (
-    <div className="relative overflow-hidden rounded-[20px] border border-white/10 bg-black">
+    <div className="relative overflow-hidden rounded-lg border border-line bg-sunk">
       <div ref={wrap} role="img" aria-label={result ? `Analysed frame with ${result.particles.filter((p) => p.status === 'ok').length} measured particles` : 'Analysis viewer'}
         className="relative w-full" style={{ aspectRatio: aspect }}
         onMouseMove={onMove} onMouseLeave={() => { onHover(null); setTip(null) }}>
@@ -150,43 +150,43 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
         )}
         {busy && (
           /* static on purpose: moving decoration slows the model down, see data-analysing in index.css */
-          <div className="bg-aurora pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-90" />
+          <div className="bg-accent pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-90" />
         )}
         {tip && (
-          <div className="pointer-events-none absolute z-10 min-w-44 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl border border-white/10 bg-slate-900/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
+          <div className="pointer-events-none absolute z-10 min-w-44 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl border border-line bg-paper-2 px-3 py-2 text-xs shadow-xl"
             style={{ left: tip.x, top: tip.y }}>
-            <div className="mb-1 flex items-center justify-between gap-3 font-medium text-slate-200">
+            <div className="mb-1 flex items-center justify-between gap-3 font-medium text-ink">
               <span>Particle #{tip.p.label}</span>
-              {tip.p.status === 'edge' && <span className="rounded bg-slate-700 px-1.5 text-[10px] text-slate-300">edge-cut</span>}
+              {tip.p.status === 'edge' && <span className="rounded bg-sunk px-1.5 text-[10px] text-ink-2">edge-cut</span>}
             </div>
             {tip.p.status === 'ok' ? (
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono text-slate-300">
-                <dt className="text-slate-500">Diameter</dt><dd>{(tip.p.eq_diam_px * umPerPx).toFixed(1)} µm</dd>
-                <dt className="text-slate-500">Area</dt><dd>{(tip.p.area_px * umPerPx ** 2 / 1e3).toFixed(1)}k µm²</dd>
-                <dt className="text-slate-500">Aspect</dt><dd>{tip.p.aspect_ratio.toFixed(2)}</dd>
-                <dt className="text-slate-500">Confidence</dt><dd>{(100 * tip.p.score).toFixed(0)}%</dd>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono text-ink">
+                <dt className="text-ink-3">Diameter</dt><dd>{(tip.p.eq_diam_px * umPerPx).toFixed(1)} µm</dd>
+                <dt className="text-ink-3">Area</dt><dd>{(tip.p.area_px * umPerPx ** 2 / 1e3).toFixed(1)}k µm²</dd>
+                <dt className="text-ink-3">Aspect</dt><dd>{tip.p.aspect_ratio.toFixed(2)}</dd>
+                <dt className="text-ink-3">Confidence</dt><dd>{(100 * tip.p.score).toFixed(0)}%</dd>
               </dl>
-            ) : <p className="text-slate-400">Touches the frame border, so it is not measured.</p>}
+            ) : <p className="text-ink-2">Touches the frame border, so it is not measured.</p>}
           </div>
         )}
       </div>
       {/* HUD corner brackets */}
       {['left-3 top-3 border-l border-t rounded-tl-lg', 'right-3 top-3 border-r border-t rounded-tr-lg', 'left-3 bottom-3 border-l border-b rounded-bl-lg', 'right-3 bottom-3 border-r border-b rounded-br-lg'].map((c) => (
-        <span key={c} className={`pointer-events-none absolute h-5 w-5 border-teal-200/50 ${c}`} />
+        <span key={c} className={`pointer-events-none absolute h-5 w-5 border-ink/45 ${c}`} />
       ))}
       {live && (
-        <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-950/80 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-100">
+        <span className="pointer-events-none absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-ink/85 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
           <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />Live
         </span>
       )}
       {image && (
         <button type="button" onClick={save} title="Save this frame with its masks and labels as a PNG" aria-label="Save annotated frame as PNG"
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-slate-950/80 text-slate-200 transition-colors hover:bg-slate-800">
+          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-ink/85 text-white transition-colors hover:bg-accent">
           <ImageDown className="h-4 w-4" />
         </button>
       )}
       {image && showMasks && (
-        <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-slate-950/80 px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
+        <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 whitespace-nowrap rounded-full bg-ink/85 px-2.5 py-1.5 font-mono text-[10px] text-white">
           <ScanLine className="h-3 w-3" />
           <span>0</span>
           <span className="h-1.5 w-20 rounded-full" style={{ background: gradientCss() }} />
@@ -195,8 +195,8 @@ export function Viewer({ image, result, umPerPx, maxUm, showMasks, showLabels, h
       )}
       {image && (
         <div className="pointer-events-none absolute bottom-4 right-4 flex flex-col items-end gap-1" style={{ width: `${(100 * barUm) / umPerPx / image.width}%` }}>
-          <span className="rounded bg-slate-950/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-100">{barUm >= 1000 ? `${barUm / 1000} mm` : `${barUm} µm`}</span>
-          <span className="h-1 w-full rounded-full bg-white shadow-[0_0_0_1px_rgba(2,6,23,0.8)]" />
+          <span className="rounded bg-ink/85 px-1.5 py-0.5 font-mono text-[10px] text-white">{barUm >= 1000 ? `${barUm / 1000} mm` : `${barUm} µm`}</span>
+          <span className="h-1 w-full rounded-full bg-ink shadow-[0_0_0_1px_rgba(255,255,255,0.9)]" />
         </div>
       )}
     </div>

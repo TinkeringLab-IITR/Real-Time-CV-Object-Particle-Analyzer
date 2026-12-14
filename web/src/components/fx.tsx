@@ -89,7 +89,7 @@ export function Spotlight({ children, className = '', tilt = false }: { children
   const reduce = useReducedMotion()
   const rx = useSpring(0, { stiffness: 150, damping: 18 }), ry = useSpring(0, { stiffness: 150, damping: 18 })
   return (
-    <motion.div className={`glass spotlight ${className}`} style={tilt ? { rotateX: rx, rotateY: ry, transformPerspective: 900 } : undefined}
+    <motion.div className={`card spotlight ${className}`} style={tilt ? { rotateX: rx, rotateY: ry, transformPerspective: 900 } : undefined}
       onMouseMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
         const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height
@@ -102,13 +102,11 @@ export function Spotlight({ children, className = '', tilt = false }: { children
   )
 }
 
-/** Page background: soft aurora gradients, dot grid and film grain. Static on purpose: animated blurred layers made the page lag. */
+/** Page background: an evenly lit field that darkens slightly towards the edges, like the view through the
+ *  eyepiece, with a faint ruled dot grid and sensor grain. Static: it costs nothing while the model runs. */
 export function Backdrop() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-ink">
-      <div className="absolute -left-[20%] -top-[30%] h-[70vmax] w-[70vmax] rounded-full bg-[radial-gradient(closest-side,rgba(45,212,191,0.13),transparent)]" />
-      <div className="absolute -right-[25%] top-[20%] h-[75vmax] w-[75vmax] rounded-full bg-[radial-gradient(closest-side,rgba(139,92,246,0.13),transparent)]" />
-      <div className="absolute -bottom-[40%] left-[20%] h-[60vmax] w-[60vmax] rounded-full bg-[radial-gradient(closest-side,rgba(56,189,248,0.09),transparent)]" />
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[radial-gradient(ellipse_90%_80%_at_50%_35%,#f8f6f1,#e9e6de)]">
       <div className="dot-grid absolute inset-0" />
       <div className="grain absolute inset-0" />
     </div>
