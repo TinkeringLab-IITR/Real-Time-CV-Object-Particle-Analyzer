@@ -38,9 +38,11 @@ The browser version is checked against the Python version: a self-test in the ap
 
 Built for the **Tinkering Lab IITR Winter Projects 2026** (Real-Time CV Object & Particle Size Analyzer).
 
-<p align="center">
-  <img src="docs/assets/hero.jpg" alt="Micra landing page: the name drawn as a swarm of beads, a round eyepiece showing a test frame with five beads outlined" width="100%">
-</p>
+## Demo
+
+
+https://github.com/user-attachments/assets/ca0adedd-012e-402b-ac85-1884704a8c8e
+
 
 ## What it does
 
