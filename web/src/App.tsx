@@ -89,6 +89,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   const prevOk = useRef<Particle[] | null>(null)         // measurable particles of the previous video / live frame
   const [cams, setCams] = useState<MediaDeviceInfo[]>([])
   const [camId, setCamId] = useState('')
+  const demoSeen = useRef(new Set<number>())      // sample frames already counted in the session
   const loopGen = useRef(0)                       // only the newest video loop keeps running
 
   useEffect(() => {
@@ -145,10 +146,10 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
         setSession((s0) => s0.concat(fresh.map((p) => ({ frame: n, source: name, label: p.label, eq_diam_px: p.eq_diam_px,
           area_px: p.area_px, aspect_ratio: p.aspect_ratio, score: p.score, cx: p.cx, cy: p.cy,
           weight: edgeWeight(p.bbox, result.w, result.h, config.edge_margin) }))))
-        const now = performance.now()
-        stamps.current = [...stamps.current.filter((t) => now - t < 3000), now]
-        setFps(stamps.current.length > 1 ? (1000 * (stamps.current.length - 1)) / (now - stamps.current[0]) : 0)
       }
+      const now = performance.now()
+      stamps.current = [...stamps.current.filter((t) => now - t < 3000), now]
+      setFps(stamps.current.length > 1 ? (1000 * (stamps.current.length - 1)) / (now - stamps.current[0]) : 0)
       return result
     } finally { setBusy(false) }
   }
@@ -177,7 +178,9 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   /** Analyse sample frame k and mark it in the filmstrip. */
   const runSample = async (k: number, bmps: ImageBitmap[]) => {
     const b = bmps[k], sample = config.samples[k]
-    const r = await process(b, b.width, b.height, `demo:${sample.folder}`)
+    // the stream repeats the same frames: each one joins the session once, later passes only show it
+    const r = await process(b, b.width, b.height, `demo:${sample.folder}`, !demoSeen.current.has(k))
+    demoSeen.current.add(k)
     setDemoIdx(k); setDemoNote(sample.note ?? '')
     setDemoCounts((c) => ({ ...c, [k]: r.particles.filter((q) => q.status === 'ok').length }))
   }
@@ -277,7 +280,7 @@ function Page({ config, s, setS }: { config: AppConfig; s: Settings; setS: React
   }
 
   const switchSource = (x: Source) => { stop(); setSource(x); setNotice(''); prevOk.current = null }
-  const reset = () => { setDemoCounts({}); setSession([]); setFrames(0); frameNo.current = 0; stamps.current = []; setFps(0); setRepeats(0); prevOk.current = null }
+  const reset = () => { demoSeen.current.clear(); setDemoCounts({}); setSession([]); setFrames(0); frameNo.current = 0; stamps.current = []; setFps(0); setRepeats(0); prevOk.current = null }
 
   // statistics
   const frameOk = useMemo(() => shown?.result.particles.filter((p) => p.status === 'ok') ?? [], [shown])

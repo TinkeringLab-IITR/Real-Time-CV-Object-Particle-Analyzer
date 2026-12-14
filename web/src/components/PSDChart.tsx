@@ -4,7 +4,7 @@ import type { Bin, Summary } from '../lib/stats'
 
 interface Props { bins: Bin[]; summary: Summary; maxUm: number; nominal: number[]; weighted: boolean; height?: number }   // no height: the chart fills its container
 
-const M = { l: 38, r: 38, t: 28, b: 34 }
+const M = { l: 50, r: 38, t: 28, b: 34 }
 
 /** Horizontal nudge so D10 / D50 / D90 labels do not overlap when the values are close. */
 function labelShift(m: [string, number][], i: number, x: (v: number) => number) {

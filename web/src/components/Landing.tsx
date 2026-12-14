@@ -120,7 +120,7 @@ export function Hero({ onDemo, onCamera }: { onDemo: () => void; onCamera: () =>
   return (
     <section id="top" className="relative flex min-h-[100svh] items-center overflow-hidden">
       {/* veil: keeps the headline readable over the bead scene (which is a page-wide layer, see App.tsx) */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_18%_50%,rgba(4,6,12,0.9),transparent_72%)] max-md:bg-[linear-gradient(180deg,rgba(4,6,12,0.82)_0%,rgba(4,6,12,0.55)_55%,transparent_80%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_70%_at_18%_50%,rgba(4,6,12,0.9),transparent_72%)] max-md:bg-[linear-gradient(180deg,rgba(4,6,12,0.82)_0%,rgba(4,6,12,0.6)_60%,rgba(4,6,12,0.45)_100%)]" />
 
       <motion.div style={{ y, opacity: fade }} className="relative mx-auto w-full max-w-6xl px-5 pb-24 pt-32 sm:px-8">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.35 }}>

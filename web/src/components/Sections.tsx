@@ -175,17 +175,17 @@ function Sketch({ id, children }: { id: string; children: React.ReactNode }) {
 // Limits documented in notebook 13 (counting, border, large beads) and found in use (image type, scale)
 const LIMITS: [string, string, React.ReactNode][] = [
   ['Microscope images only', 'The model was trained on dark, sharp spheres on a bright field. On everyday photos or a webcam scene it misses real objects and reports false ones.',
-    <Sketch id="lim-a"><polyline points="12,60 42,30 60,46 76,34 108,60" className={LINE} /><circle cx="92" cy="18" r="6" className={LINE} /><line x1="14" y1="10" x2="106" y2="62" className="stroke-amber-300/80" /></Sketch>],
+    <Sketch key="a" id="lim-a"><polyline points="12,60 42,30 60,46 76,34 108,60" className={LINE} /><circle cx="92" cy="18" r="6" className={LINE} /><line x1="14" y1="10" x2="106" y2="62" className="stroke-amber-300/80" /></Sketch>],
   ['Sharp particles only', 'Out-of-focus particles are ignored on purpose, so the particle count is a count of measured particles, not a concentration.',
-    <Sketch id="lim-b"><circle cx="38" cy="36" r="17" className={OK} /><circle cx="84" cy="36" r="17" className="fill-slate-400/40" style={{ filter: 'blur(4px)' }} /></Sketch>],
+    <Sketch key="b" id="lim-b"><circle cx="38" cy="36" r="17" className={OK} /><circle cx="84" cy="36" r="17" className="fill-slate-400/40" style={{ filter: 'blur(4px)' }} /></Sketch>],
   ['Particles at the frame border', 'Particles cut by the border, or within a few pixels of it, are skipped. On the test frames this is the main reason the count ran 9% low (345 of 380).',
-    <Sketch id="lim-c"><circle cx="46" cy="40" r="15" className={OK} /><circle cx="112" cy="26" r="17" className={NO} /><circle cx="78" cy="-4" r="13" className={NO} /></Sketch>],
+    <Sketch key="c" id="lim-c"><circle cx="46" cy="40" r="15" className={OK} /><circle cx="112" cy="26" r="17" className={NO} /><circle cx="78" cy="-4" r="13" className={NO} /></Sketch>],
   ['Large particles', 'At this magnification a 500 µm bead fills most of the frame height and rarely fits in view, so few are measured.',
-    <Sketch id="lim-d"><circle cx="64" cy="44" r="42" className={NO} /></Sketch>],
+    <Sketch key="d" id="lim-d"><circle cx="64" cy="44" r="42" className={NO} /></Sketch>],
   ['Scale', 'Microns per pixel belong to one microscope and magnification. Sizes from another setup are wrong until it is calibrated with particles of known size.',
-    <Sketch id="lim-e"><path d="M16 48H104M16 40v8M38 44v4M60 40v8M82 44v4M104 40v8" className={LINE} /><text x="60" y="28" textAnchor="middle" className="fill-teal-200 stroke-none font-mono text-[11px]">0.80 µm/px</text></Sketch>],
+    <Sketch key="e" id="lim-e"><path d="M16 48H104M16 40v8M38 44v4M60 40v8M82 44v4M104 40v8" className={LINE} /><text x="60" y="28" textAnchor="middle" className="fill-teal-200 stroke-none font-mono text-[11px]">0.80 µm/px</text></Sketch>],
   ['Video and live view', 'A particle that moves is measured again in each frame it appears in; only particles that have not moved since the previous frame are skipped. The count is therefore not a number of distinct particles.',
-    <Sketch id="lim-f"><circle cx="30" cy="32" r="13" className={OK} opacity=".3" /><circle cx="58" cy="32" r="13" className={OK} opacity=".6" /><circle cx="86" cy="32" r="13" className={OK} /><path d="M24 60H94M88 55l6 5-6 5" className={LINE} /></Sketch>],
+    <Sketch key="f" id="lim-f"><circle cx="30" cy="32" r="13" className={OK} opacity=".3" /><circle cx="58" cy="32" r="13" className={OK} opacity=".6" /><circle cx="86" cy="32" r="13" className={OK} /><path d="M24 60H94M88 55l6 5-6 5" className={LINE} /></Sketch>],
 ]
 
 /** Wide card of the Accuracy stack: heading on the left, content on the right. Each later card sits a little lower,
