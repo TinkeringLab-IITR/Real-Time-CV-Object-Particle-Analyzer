@@ -6,6 +6,7 @@ import { CountUp, Reveal, Spotlight, useTilt } from './fx'
 import { sizeColorCss } from '../lib/colormap'
 import { SelfTest } from './SelfTest'
 import { Eyebrow, Logo } from './ui'
+import { Swarm } from './Swarm'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -367,8 +368,8 @@ export function Footer({ config }: { config: AppConfig }) {
           </nav>
         </div>
       </div>
-      {/* the name, set as wide as the page and cut off by its lower edge */}
-      <div aria-hidden className="pointer-events-none -mb-[0.24em] select-none whitespace-nowrap text-center font-display text-[30vw] font-semibold leading-none tracking-[-0.05em] text-white/[0.06]">Micra</div>
+      {/* the name as a swarm of beads: they fly in when it comes into view and scatter from the pointer */}
+      <div className="mx-auto max-w-7xl px-5 pb-10 sm:px-8"><Swarm className="block h-[30vw] max-h-[26rem] w-full" /></div>
     </footer>
   )
 }

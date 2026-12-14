@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 
 export function Panel({ title, icon, action, children, className = '' }: {
@@ -96,13 +96,39 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 
 export const fmt = (v: number, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '–')
 
-/** Micra's mark: the micron sign in a round badge. */
+// Iris blades: eight 60-degree wedges; blade i turns about a pivot on the rim (viewBox 0 0 200 200)
+const BLADES = Array.from({ length: 8 }, (_, i) => {
+  const a0 = (i * Math.PI) / 4 - Math.PI / 2, a1 = a0 + Math.PI / 3
+  const P = (a: number, r: number) => [100 + Math.cos(a) * r, 100 + Math.sin(a) * r].map((v) => +v.toFixed(2))
+  const [ex, ey] = P(a0, 120), [fx, fy] = P(a1, 120), [px, py] = P(a0, 92)
+  return { d: `M100 100L${ex} ${ey}A120 120 0 0 1 ${fx} ${fy}Z`, origin: `${px}px ${py}px` }
+})
+
+/**
+ * Micra's mark: a microscope iris diaphragm around the micron sign. It opens once after the page loads;
+ * on hover the blades close and open again, like a shutter.
+ */
 export function Logo({ className = 'h-8 w-8' }: { className?: string }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setOpen(true), 700); return () => clearTimeout(t) }, [])
+  const blink = () => { setOpen(false); setTimeout(() => setOpen(true), 380) }
   return (
-    <svg viewBox="0 0 32 32" aria-hidden className={className}>
-      <defs><linearGradient id="micra-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5eead4" /><stop offset="0.55" stopColor="#7dd3fc" /><stop offset="1" stopColor="#c4b5fd" /></linearGradient></defs>
-      <circle cx="16" cy="16" r="16" fill="url(#micra-g)" />
-      <path d="M11 9.5v16M11 18.5c0 3.2 1.8 4.9 4.4 4.9 2.8 0 4.6-2 4.6-5.2V9.5M20 18.4c0 3.6 0.9 5 3 5" fill="none" stroke="#04060c" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 200 200" aria-hidden className={className} onMouseEnter={blink}>
+      <defs>
+        <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5eead4" /><stop offset="0.55" stopColor="#7dd3fc" /><stop offset="1" stopColor="#c4b5fd" /></linearGradient>
+        <clipPath id={`${id}c`}><circle cx="100" cy="100" r="92" /></clipPath>
+      </defs>
+      <circle cx="100" cy="100" r="99" fill="#0b1020" />
+      <circle cx="100" cy="100" r="64" fill={`url(#${id}g)`} />
+      <path d="M80 70v64M80 106c0 12 7 18 17 18 10 0 17-7 17-19V70M114 106c0 13 3 18 11 18" fill="none" stroke="#04060c" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+      <g clipPath={`url(#${id}c)`}>
+        {BLADES.map((b, i) => (
+          <path key={i} d={b.d} fill="#151c30" stroke="rgba(255,255,255,0.28)" strokeWidth="3"
+            style={{ transformBox: 'view-box', transformOrigin: b.origin, transform: `rotate(${open ? -64 : 0}deg)`, transition: 'transform 0.55s cubic-bezier(0.65,0,0.35,1)' }} />
+        ))}
+      </g>
+      <circle cx="100" cy="100" r="93" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="5" />
     </svg>
   )
 }

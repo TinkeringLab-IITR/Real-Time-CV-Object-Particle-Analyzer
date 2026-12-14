@@ -35,7 +35,7 @@ export function Nav({ ready, status }: { ready: boolean; status: string }) {
       <motion.nav style={{ backgroundColor: bg, borderColor: border }}
         className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 overflow-hidden rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4">
         <a href="#top" className="group flex items-center gap-2.5">
-          <Logo className="h-8 w-8 transition-transform duration-500 group-hover:rotate-[-14deg] group-hover:scale-110" />
+          <Logo className="h-9 w-9" />
           <span className="font-display text-[15px] font-semibold tracking-tight text-white">Micra</span>
         </a>
         <div className="hidden items-center gap-1 text-sm md:flex">
