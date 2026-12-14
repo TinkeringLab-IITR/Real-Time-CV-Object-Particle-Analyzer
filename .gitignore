@@ -1,0 +1,29 @@
+# Dataset and files derived from it (download: see README)
+data/polys/
+data/yolo/
+data/videos/
+data/test_images/
+
+# Models: keep only the two final weights and the small result tables of the training runs
+models/**
+!models/**/
+!models/yolov8n_seg_polys.pt
+!models/yolov8n_seg_polys_photo.pt
+!models/**/*.csv
+!models/**/*.json
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Results written by the pipeline
+output/

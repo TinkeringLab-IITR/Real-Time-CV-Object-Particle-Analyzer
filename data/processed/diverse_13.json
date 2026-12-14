@@ -1,0 +1,482 @@
+{
+ "settings": {
+  "weights": "models\\yolov8n_seg_polys_photo.pt",
+  "conf": 0.25,
+  "um_per_px": 0.8011,
+  "denoise": "gauss"
+ },
+ "count_yolo": [
+  {
+   "split": "test",
+   "size_um": 150,
+   "images": 100,
+   "annotated": 321,
+   "counted": 289,
+   "count_error_pct": -9.968847352024923,
+   "MAE": 0.32,
+   "exact_pct": 72.0,
+   "within1_pct": 97.0
+  },
+  {
+   "split": "test",
+   "size_um": 300,
+   "images": 53,
+   "annotated": 20,
+   "counted": 21,
+   "count_error_pct": 5.000000000000004,
+   "MAE": 0.018867924528301886,
+   "exact_pct": 98.11320754716981,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "test",
+   "size_um": 400,
+   "images": 100,
+   "annotated": 38,
+   "counted": 34,
+   "count_error_pct": -10.526315789473683,
+   "MAE": 0.06,
+   "exact_pct": 95.0,
+   "within1_pct": 99.0
+  },
+  {
+   "split": "test",
+   "size_um": 500,
+   "images": 5,
+   "annotated": 1,
+   "counted": 1,
+   "count_error_pct": 0.0,
+   "MAE": 0.0,
+   "exact_pct": 100.0,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "test",
+   "size_um": "all",
+   "images": 258,
+   "annotated": 380,
+   "counted": 345,
+   "count_error_pct": -9.210526315789469,
+   "MAE": 0.1511627906976744,
+   "exact_pct": 86.82170542635659,
+   "within1_pct": 98.44961240310077
+  },
+  {
+   "split": "val",
+   "size_um": 150,
+   "images": 87,
+   "annotated": 139,
+   "counted": 149,
+   "count_error_pct": 7.194244604316546,
+   "MAE": 0.16091954022988506,
+   "exact_pct": 85.0574712643678,
+   "within1_pct": 98.85057471264368
+  },
+  {
+   "split": "val",
+   "size_um": 300,
+   "images": 58,
+   "annotated": 30,
+   "counted": 29,
+   "count_error_pct": -3.3333333333333326,
+   "MAE": 0.08620689655172414,
+   "exact_pct": 91.37931034482759,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "val",
+   "size_um": 400,
+   "images": 20,
+   "annotated": 3,
+   "counted": 3,
+   "count_error_pct": 0.0,
+   "MAE": 0.0,
+   "exact_pct": 100.0,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "val",
+   "size_um": 500,
+   "images": 100,
+   "annotated": 15,
+   "counted": 12,
+   "count_error_pct": -19.999999999999996,
+   "MAE": 0.03,
+   "exact_pct": 97.0,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "val",
+   "size_um": "all",
+   "images": 265,
+   "annotated": 187,
+   "counted": 193,
+   "count_error_pct": 3.208556149732611,
+   "MAE": 0.0830188679245283,
+   "exact_pct": 92.0754716981132,
+   "within1_pct": 99.62264150943396
+  }
+ ],
+ "count_opencv": [
+  {
+   "split": "test",
+   "size_um": 150,
+   "images": 100,
+   "annotated": 321,
+   "counted": 198,
+   "count_error_pct": -38.3177570093458,
+   "MAE": 1.31,
+   "exact_pct": 23.0,
+   "within1_pct": 63.0
+  },
+  {
+   "split": "test",
+   "size_um": 300,
+   "images": 53,
+   "annotated": 20,
+   "counted": 12,
+   "count_error_pct": -40.0,
+   "MAE": 0.1509433962264151,
+   "exact_pct": 84.90566037735849,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "test",
+   "size_um": 400,
+   "images": 100,
+   "annotated": 38,
+   "counted": 16,
+   "count_error_pct": -57.89473684210527,
+   "MAE": 0.22,
+   "exact_pct": 81.0,
+   "within1_pct": 97.0
+  },
+  {
+   "split": "test",
+   "size_um": 500,
+   "images": 5,
+   "annotated": 1,
+   "counted": 0,
+   "count_error_pct": -100.0,
+   "MAE": 0.2,
+   "exact_pct": 80.0,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "test",
+   "size_um": "all",
+   "images": 258,
+   "annotated": 380,
+   "counted": 226,
+   "count_error_pct": -40.526315789473685,
+   "MAE": 0.627906976744186,
+   "exact_pct": 59.30232558139535,
+   "within1_pct": 84.49612403100775
+  },
+  {
+   "split": "val",
+   "size_um": 150,
+   "images": 87,
+   "annotated": 139,
+   "counted": 109,
+   "count_error_pct": -21.58273381294964,
+   "MAE": 0.6436781609195402,
+   "exact_pct": 49.42528735632184,
+   "within1_pct": 89.65517241379311
+  },
+  {
+   "split": "val",
+   "size_um": 300,
+   "images": 58,
+   "annotated": 30,
+   "counted": 15,
+   "count_error_pct": -50.0,
+   "MAE": 0.3275862068965517,
+   "exact_pct": 67.24137931034483,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "val",
+   "size_um": 400,
+   "images": 20,
+   "annotated": 3,
+   "counted": 1,
+   "count_error_pct": -66.66666666666667,
+   "MAE": 0.1,
+   "exact_pct": 90.0,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "val",
+   "size_um": 500,
+   "images": 100,
+   "annotated": 15,
+   "counted": 7,
+   "count_error_pct": -53.333333333333336,
+   "MAE": 0.1,
+   "exact_pct": 90.0,
+   "within1_pct": 100.0
+  },
+  {
+   "split": "val",
+   "size_um": "all",
+   "images": 265,
+   "annotated": 187,
+   "counted": 132,
+   "count_error_pct": -29.411764705882348,
+   "MAE": 0.3283018867924528,
+   "exact_pct": 71.69811320754717,
+   "within1_pct": 96.60377358490567
+  }
+ ],
+ "touching": [
+  {
+   "split": "test",
+   "beads": "isolated",
+   "n": 344,
+   "yolo_recall": 0.9244186046511628,
+   "opencv_recall": 0.5901162790697675
+  },
+  {
+   "split": "test",
+   "beads": "touching",
+   "n": 36,
+   "yolo_recall": 0.6944444444444444,
+   "opencv_recall": 0.2777777777777778
+  },
+  {
+   "split": "val",
+   "beads": "isolated",
+   "n": 174,
+   "yolo_recall": 0.9540229885057471,
+   "opencv_recall": 0.6149425287356322
+  },
+  {
+   "split": "val",
+   "beads": "touching",
+   "n": 13,
+   "yolo_recall": 1.0,
+   "opencv_recall": 0.38461538461538464
+  },
+  {
+   "split": "val + test",
+   "beads": "isolated",
+   "n": 518,
+   "yolo_recall": 0.9343629343629344,
+   "opencv_recall": 0.5984555984555985
+  },
+  {
+   "split": "val + test",
+   "beads": "touching",
+   "n": 49,
+   "yolo_recall": 0.7755102040816326,
+   "opencv_recall": 0.30612244897959184
+  }
+ ],
+ "border": [
+  {
+   "split": "test",
+   "border_px": "6\u201315 px",
+   "beads": 35,
+   "yolo_recall": 0.2857142857142857,
+   "opencv_recall": 0.08571428571428572
+  },
+  {
+   "split": "test",
+   "border_px": "16\u201340 px",
+   "beads": 45,
+   "yolo_recall": 0.9555555555555556,
+   "opencv_recall": 0.5111111111111111
+  },
+  {
+   "split": "test",
+   "border_px": "> 40 px",
+   "beads": 300,
+   "yolo_recall": 0.9666666666666667,
+   "opencv_recall": 0.6233333333333333
+  },
+  {
+   "split": "val",
+   "border_px": "6\u201315 px",
+   "beads": 11,
+   "yolo_recall": 0.9090909090909091,
+   "opencv_recall": 0.5454545454545454
+  },
+  {
+   "split": "val",
+   "border_px": "16\u201340 px",
+   "beads": 20,
+   "yolo_recall": 0.85,
+   "opencv_recall": 0.45
+  },
+  {
+   "split": "val",
+   "border_px": "> 40 px",
+   "beads": 156,
+   "yolo_recall": 0.9743589743589743,
+   "opencv_recall": 0.6217948717948718
+  }
+ ],
+ "samples": [
+  {
+   "sample": 1,
+   "kind": "150 \u00b5m",
+   "image": "PS150_2.5wt/1488.png",
+   "split": "test",
+   "chosen_because": "most annotated beads in its test folder",
+   "annotated": 7.0,
+   "model": 4,
+   "matched": 4.0,
+   "missed": 3.0,
+   "extra": 0.0,
+   "opencv": 1.0,
+   "median_um": 146.9113378878968,
+   "nominal_um": 150,
+   "size_error_pct": -2.0591080747354717
+  },
+  {
+   "sample": 2,
+   "kind": "300 \u00b5m",
+   "image": "PS300_2.5wt/10436.png",
+   "split": "test",
+   "chosen_because": "most annotated beads in its test folder",
+   "annotated": 2.0,
+   "model": 2,
+   "matched": 2.0,
+   "missed": 0.0,
+   "extra": 0.0,
+   "opencv": 2.0,
+   "median_um": 317.8932845180211,
+   "nominal_um": 300,
+   "size_error_pct": 5.964428172673708
+  },
+  {
+   "sample": 3,
+   "kind": "400 \u00b5m",
+   "image": "PS400_2.5wt/1463.png",
+   "split": "test",
+   "chosen_because": "most annotated beads in its test folder",
+   "annotated": 2.0,
+   "model": 1,
+   "matched": 1.0,
+   "missed": 1.0,
+   "extra": 0.0,
+   "opencv": 0.0,
+   "median_um": 399.90837934698766,
+   "nominal_um": 400,
+   "size_error_pct": -0.022905163253084115
+  },
+  {
+   "sample": 4,
+   "kind": "500 \u00b5m",
+   "image": "PS500_3.3wt/1091.png",
+   "split": "val",
+   "chosen_because": "most annotated beads in its val folder",
+   "annotated": 1.0,
+   "model": 1,
+   "matched": 1.0,
+   "missed": 0.0,
+   "extra": 0.0,
+   "opencv": 0.0,
+   "median_um": 78.27084605388544,
+   "nominal_um": 500,
+   "size_error_pct": -84.3458307892229
+  },
+  {
+   "sample": 5,
+   "kind": "touching",
+   "image": "PS150_2.5wt/128.png",
+   "split": "test",
+   "chosen_because": "most touching beads",
+   "annotated": 4.0,
+   "model": 3,
+   "matched": 3.0,
+   "missed": 1.0,
+   "extra": 0.0,
+   "opencv": 2.0,
+   "median_um": 148.69544412061,
+   "nominal_um": 150,
+   "size_error_pct": -0.8697039195933343
+  },
+  {
+   "sample": 6,
+   "kind": "touching",
+   "image": "PS150_3.3wt/1171.png",
+   "split": "val",
+   "chosen_because": "most touching beads, other folder",
+   "annotated": 4.0,
+   "model": 4,
+   "matched": 4.0,
+   "missed": 0.0,
+   "extra": 0.0,
+   "opencv": 3.0,
+   "median_um": 145.15854796061402,
+   "nominal_um": 150,
+   "size_error_pct": -3.2276346929239863
+  },
+  {
+   "sample": 7,
+   "kind": "noise \u03c3=20",
+   "image": "PS150_2.5wt/1488.png",
+   "split": "test",
+   "chosen_because": "sample 1 + noise",
+   "annotated": 7.0,
+   "model": 4,
+   "matched": 4.0,
+   "missed": 3.0,
+   "extra": 0.0,
+   "opencv": NaN,
+   "median_um": 147.17435740985894,
+   "nominal_um": 150,
+   "size_error_pct": -1.883761726760702
+  },
+  {
+   "sample": 8,
+   "kind": "darker \u00d70.6",
+   "image": "PS300_2.5wt/10436.png",
+   "split": "test",
+   "chosen_because": "sample 2 darkened",
+   "annotated": 2.0,
+   "model": 2,
+   "matched": 2.0,
+   "missed": 0.0,
+   "extra": 0.0,
+   "opencv": NaN,
+   "median_um": 319.81911924431654,
+   "nominal_um": 300,
+   "size_error_pct": 6.606373081438854
+  },
+  {
+   "sample": 9,
+   "kind": "crowded, unlabelled",
+   "image": "PS400_12.5wt/10020.png",
+   "split": "train",
+   "chosen_because": "12.5 wt%, first unlabelled frame",
+   "annotated": NaN,
+   "model": 0,
+   "matched": NaN,
+   "missed": NaN,
+   "extra": NaN,
+   "opencv": NaN,
+   "median_um": NaN,
+   "nominal_um": 400,
+   "size_error_pct": NaN
+  },
+  {
+   "sample": 10,
+   "kind": "worst case",
+   "image": "PS150_2.5wt/1542.png",
+   "split": "test",
+   "chosen_because": "most missed + extra beads",
+   "annotated": 4.0,
+   "model": 2,
+   "matched": 2.0,
+   "missed": 2.0,
+   "extra": 0.0,
+   "opencv": 1.0,
+   "median_um": 149.06331520697756,
+   "nominal_um": 150,
+   "size_error_pct": -0.6244565286816273
+  }
+ ]
+}

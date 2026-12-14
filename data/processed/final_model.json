@@ -1,0 +1,61 @@
+{
+  "model": "photometric aug s1 (04e)",
+  "weights": "models\\yolov8n_seg_polys_photo.pt",
+  "conf": 0.25,
+  "um_per_px": 0.8011,
+  "imgsz": 1024,
+  "offset_um": 0.0,
+  "val_F1": 0.9421,
+  "val_F1_distorted_mean": 0.937,
+  "test": [
+    {
+      "detector": "YOLO photometric aug s1",
+      "predicted": 345,
+      "annotated": 380,
+      "matched": 343,
+      "precision": 0.9942,
+      "recall": 0.9026,
+      "F1": 0.9462
+    }
+  ],
+  "test_conf": 0.25,
+  "test_note": "test split's 2nd use overall; 1st use = 04b (lab_model)",
+  "preprocess": {
+    "normalise": "none",
+    "denoise": "gauss",
+    "reference": "data/processed/intensity_ref.json"
+  },
+  "use": "app default: live camera, variable lighting",
+  "lab_model": {
+    "model": "finetuned (04b)",
+    "weights": "models\\yolov8n_seg_polys.pt",
+    "conf": 0.25,
+    "um_per_px": 0.8024745379932222,
+    "imgsz": 1024,
+    "val_F1": 0.9546666666666667,
+    "test": [
+      {
+        "detector": "YOLO finetuned (04b)",
+        "predicted": 334,
+        "annotated": 380,
+        "matched": 332,
+        "precision": 0.994,
+        "recall": 0.8737,
+        "F1": 0.93
+      },
+      {
+        "detector": "OpenCV",
+        "predicted": 226,
+        "annotated": 380,
+        "matched": 213,
+        "precision": 0.9425,
+        "recall": 0.5605,
+        "F1": 0.703
+      }
+    ],
+    "test_conf": 0.25,
+    "offset_um": 0.0,
+    "val_F1_distorted_mean": 0.923,
+    "use": "well-exposed lab frames; dataset benchmark (test used once, notebook 05)"
+  }
+}

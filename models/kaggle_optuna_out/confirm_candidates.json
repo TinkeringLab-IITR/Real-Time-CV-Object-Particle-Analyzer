@@ -1,0 +1,41 @@
+{
+  "ref_04b": {
+    "optimizer": "AdamW",
+    "lr0": 0.002,
+    "weight_decay": 0.0005,
+    "cos_lr": false,
+    "degrees": 180.0,
+    "flipud": 0.5,
+    "scale": 0.5,
+    "translate": 0.1,
+    "hsv_v": 0.4,
+    "mosaic": 1.0,
+    "copy_paste": 0.0
+  },
+  "trial30": {
+    "optimizer": "AdamW",
+    "lr0": 0.0002718876525570096,
+    "weight_decay": 0.0006492300937337378,
+    "cos_lr": false,
+    "degrees": 75.09178992688018,
+    "flipud": 0.5,
+    "scale": 0.6202913832603992,
+    "translate": 0.07810532676426914,
+    "hsv_v": 0.5224221458676459,
+    "mosaic": 0.696266567059521,
+    "copy_paste": 0.044459870895261044
+  },
+  "trial27": {
+    "optimizer": "AdamW",
+    "lr0": 0.0003127244817491529,
+    "weight_decay": 0.0005648341186827716,
+    "cos_lr": false,
+    "degrees": 87.47373923228426,
+    "flipud": 0.5,
+    "scale": 0.5234486975219378,
+    "translate": 0.09277869117518012,
+    "hsv_v": 0.5844931637833047,
+    "mosaic": 0.8099292852747727,
+    "copy_paste": 0.1027245651347427
+  }
+}

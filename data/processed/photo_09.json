@@ -1,0 +1,70 @@
+{
+  "adopt": false,
+  "chosen": "04b (current)",
+  "f1_table": {
+    "04b (current)": {
+      "clean": 0.9547,
+      "darker \u00d70.6": 0.878,
+      "brighter \u00d71.4": 0.9266,
+      "low contrast \u00d70.5": 0.875,
+      "exposure \u00d70.5": 0.9362,
+      "exposure \u00d71.5": 0.9355,
+      "gamma 0.6": 0.9356,
+      "gamma 1.6": 0.9114,
+      "noise \u03c3=8": 0.9351,
+      "noise \u03c3=20": 0.9307,
+      "motion blur 11 px": 0.9459,
+      "480p camera": 0.9434
+    },
+    "photo s0": {
+      "clean": 0.9365,
+      "darker \u00d70.6": 0.9378,
+      "brighter \u00d71.4": 0.9431,
+      "low contrast \u00d70.5": 0.9425,
+      "exposure \u00d70.5": 0.9415,
+      "exposure \u00d71.5": 0.9368,
+      "gamma 0.6": 0.9333,
+      "gamma 1.6": 0.9415,
+      "noise \u03c3=8": 0.9421,
+      "noise \u03c3=20": 0.9271,
+      "motion blur 11 px": 0.9291,
+      "480p camera": 0.9365
+    },
+    "photo s1": {
+      "clean": 0.9421,
+      "darker \u00d70.6": 0.9306,
+      "brighter \u00d71.4": 0.9319,
+      "low contrast \u00d70.5": 0.9315,
+      "exposure \u00d70.5": 0.9468,
+      "exposure \u00d71.5": 0.9393,
+      "gamma 0.6": 0.9409,
+      "gamma 1.6": 0.9424,
+      "noise \u03c3=8": 0.9421,
+      "noise \u03c3=20": 0.9319,
+      "motion blur 11 px": 0.9295,
+      "480p camera": 0.9396
+    }
+  },
+  "summary": {
+    "clean F1": {
+      "04b (current)": 0.9547,
+      "photo s0": 0.9365,
+      "photo s1": 0.9421
+    },
+    "mean F1 (distorted)": {
+      "04b (current)": 0.923,
+      "photo s0": 0.9374,
+      "photo s1": 0.937
+    },
+    "worst F1": {
+      "04b (current)": 0.875,
+      "photo s0": 0.9271,
+      "photo s1": 0.9295
+    },
+    "mean size err %": {
+      "04b (current)": 1.8343,
+      "photo s0": 2.0352,
+      "photo s1": 2.0822
+    }
+  }
+}
