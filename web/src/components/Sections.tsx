@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { BarChart3, Binary, Camera, Crosshair, Microscope, Ruler, ShieldCheck, Waves } from 'lucide-react'
 import type { AppConfig, FrameParams, FrameResult } from '../lib/types'
 import { CountUp, Reveal, Spotlight } from './fx'
+import { sizeColorCss } from '../lib/colormap'
 import { SelfTest } from './SelfTest'
 import { Eyebrow } from './ui'
 
@@ -19,32 +20,58 @@ export function SectionTitle({ eyebrow, title, accent, sub }: { eyebrow: string;
   )
 }
 
+// Pictures: the pipeline applied to real test-split frames, made by notebooks/16_page_pictures.ipynb
 const STEPS = [
-  { icon: Camera, title: 'Capture', text: 'An image, a video frame or a live camera frame is converted to grayscale.' },
-  { icon: Waves, title: 'Clean', text: 'Sensor noise is estimated on every frame. Only frames noisier than the training images are smoothed.' },
-  { icon: Binary, title: 'Segment', text: 'A YOLOv8 segmentation model, fine-tuned on microsphere images, outlines every in-focus particle.' },
-  { icon: Crosshair, title: 'Filter', text: 'Particles cut by the frame border cannot be sized. They are shown in grey and left out.' },
-  { icon: Ruler, title: 'Measure', text: 'Mask area gives the equal-area diameter; the bounding box gives the aspect ratio; a calibrated scale gives microns.' },
-  { icon: BarChart3, title: 'Distribute', text: 'D10, D50, D90 and the full histogram update with each frame, ready to export as CSV.' },
+  { icon: Camera, title: 'Capture', img: '1_capture.jpg', alt: 'Raw grayscale microscope frame with several beads', text: 'An image, a video frame or a live camera frame is converted to grayscale.' },
+  { icon: Waves, title: 'Clean', img: '2_clean.jpg', alt: 'The same crop with heavy sensor noise on the left and smoothed on the right', text: 'Sensor noise is estimated on every frame. Only frames noisier than the training images are smoothed: left before, right after.' },
+  { icon: Binary, title: 'Segment', img: '3_segment.jpg', alt: 'Frame with every in-focus bead outlined', text: 'A YOLOv8 segmentation model, fine-tuned on microsphere images, outlines every in-focus particle. Blurred ones are left alone.' },
+  { icon: Crosshair, title: 'Filter', img: '4_filter.jpg', alt: 'Two beads coloured as measured and one at the border in grey', text: 'Particles cut by the frame border cannot be sized. They are shown in grey and left out.' },
+  { icon: Ruler, title: 'Measure', img: '5_measure.jpg', alt: 'One bead with its diameter drawn across it, 152.7 microns', text: 'Mask area gives the equal-area diameter; the bounding box gives the aspect ratio; a calibrated scale gives microns.' },
+  { icon: BarChart3, title: 'Distribute', img: null, alt: '', text: 'D10, D50, D90 and the full histogram update with each frame, ready to export as CSV. Shown: the 345 beads measured on the test frames.' },
 ]
+
+// Diameters measured on the 400 test frames, 20 µm bins from 0 to 700 µm (notebook 16, 345 beads)
+const TEST_PSD = [0, 0, 0, 0, 0, 0, 4, 283, 0, 2, 0, 0, 0, 0, 8, 12, 1, 0, 4, 10, 12, 6, 2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/** Small histogram for the last step card. Square-root height, so the few large beads stay visible next to 283 small ones. */
+function MiniPsd() {
+  const max = Math.sqrt(Math.max(...TEST_PSD))
+  return (
+    <svg viewBox="0 0 350 150" className="h-full w-full" role="img" aria-label="Size distribution of the 345 beads measured on the test frames: most near 150 microns, smaller groups near 300 and 400">
+      <line x1="0" x2="350" y1="128" y2="128" className="stroke-white/15" />
+      {TEST_PSD.map((c, i) => c > 0 && (
+        <rect key={i} x={i * 10 + 1} width={8} rx={1.5} y={128 - (Math.sqrt(c) / max) * 112} height={(Math.sqrt(c) / max) * 112} fill={sizeColorCss((i * 20 + 10) / 700)} />
+      ))}
+      {[0, 200, 400, 600].map((v) => <text key={v} x={v / 2 + (v ? 0 : 2)} y={144} textAnchor={v ? 'middle' : 'start'} className="fill-slate-400 font-mono text-[10px]">{v}</text>)}
+      <text x={348} y={144} textAnchor="end" className="fill-slate-400 font-mono text-[10px]">µm</text>
+    </svg>
+  )
+}
 
 export function HowItWorks() {
   return (
     <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-28 sm:px-8">
       <SectionTitle eyebrow="How it works" title="Six steps, one" accent="browser tab." sub="No server, no upload, no install. The model and every measurement run on your device, on the GPU when one is available." />
-      {/* three wide cards per row: six narrow ones squeezed each sentence into a column of a few words */}
       <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {STEPS.map((s, i) => (
           <Reveal key={s.title} delay={(i % 3) * 0.07}>
-            <Spotlight tilt className="h-full rounded-3xl p-6 sm:p-7">
-              <div className="flex items-center gap-4">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/15 bg-ink-2 text-teal-200 shadow-[0_0_24px_-4px_rgba(94,234,212,0.6)]">
-                  <s.icon className="h-5 w-5" />
-                </span>
-                <h3 className="font-display text-xl font-medium text-white">{s.title}</h3>
-                <span className="ml-auto font-display text-3xl font-medium tabular-nums text-white/25">0{i + 1}</span>
+            <Spotlight tilt className="group h-full overflow-hidden rounded-3xl">
+              {/* what the step does, on a real frame */}
+              <div className="relative aspect-[680/512] overflow-hidden border-b border-white/10 bg-ink-2">
+                {s.img
+                  ? <img src={`/steps/${s.img}`} alt={s.alt} loading="lazy" width={680} height={512} className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
+                  : <div className="h-full w-full p-6"><MiniPsd /></div>}
+                <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1 font-mono text-[11px] text-slate-100">0{i + 1}</span>
               </div>
-              <p className="mt-4 text-[15px] leading-relaxed text-slate-300">{s.text}</p>
+              <div className="p-6">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 bg-ink-2 text-teal-200">
+                    <s.icon className="h-4 w-4" />
+                  </span>
+                  <h3 className="font-display text-xl font-medium text-white">{s.title}</h3>
+                </div>
+                <p className="mt-3 text-[15px] leading-relaxed text-slate-300">{s.text}</p>
+              </div>
             </Spotlight>
           </Reveal>
         ))}
@@ -118,6 +145,27 @@ export function Accuracy({ config, analyze, ensureModel }: Props) {
           </Reveal>
         ))}
       </div>
+
+      <Reveal>
+        <div className="glass mt-4 rounded-3xl p-7">
+          <h3 className="font-display text-xl font-medium text-white">One frame, two methods</h3>
+          <p className="mt-1.5 max-w-2xl text-sm text-slate-300">A test frame with five annotated beads, two of them overlapping. Each method outlines what it measures.</p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {[
+              { img: 'cmp_opencv.jpg', name: 'Classical OpenCV pipeline', n: 2, note: 'Misses the overlapping pair and the softer bead.' },
+              { img: 'cmp_model.jpg', name: 'Fine-tuned model', n: 5, note: 'Finds all five and separates the overlapping pair.' },
+            ].map((c) => (
+              <figure key={c.img}>
+                <img src={`/steps/${c.img}`} alt={`${c.name}: ${c.n} of 5 beads outlined`} loading="lazy" width={680} height={512} className="w-full rounded-2xl border border-white/10" />
+                <figcaption className="mt-3 flex items-baseline justify-between gap-3">
+                  <span><span className="block text-sm font-medium text-white">{c.name}</span><span className="text-sm text-slate-400">{c.note}</span></span>
+                  <span className="shrink-0 font-display text-3xl font-medium tabular-nums text-white">{c.n}<span className="text-lg text-slate-400"> / 5</span></span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </Reveal>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Reveal>

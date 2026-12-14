@@ -91,6 +91,7 @@ Notebooks 01–13 and 15 read the dataset. Download PolyS and unpack it so that 
 | 13 | Count accuracy, touching beads, ten diverse samples, limitations |
 | 14 | The Python pipeline end to end |
 | 15 | Sample frames and self-test reference for the web app |
+| 16 | Pictures of each pipeline step for the web page |
 
 ## Repository layout
 
