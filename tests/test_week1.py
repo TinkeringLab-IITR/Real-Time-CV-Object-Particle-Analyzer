@@ -78,3 +78,33 @@ def test_draw_detections_accepts_grayscale() -> None:
 
     assert annotated.shape == (120, 120, 3)
 
+
+def test_adaptive_threshold_works_for_both_polarities() -> None:
+    for dark_on_light in (False, True):
+        image, placed = generate_synthetic_particles(
+            radii=(10, 14, 18), dark_on_light=dark_on_light, seed=21
+        )
+        cfg = PreprocessConfig(
+            use_clahe=False,
+            blur_kernel=3,
+            threshold_method="adaptive",
+            adaptive_block_size=45,
+            adaptive_c=6,
+            invert=dark_on_light,
+        )
+        detections, _, _ = analyze_image(image, preprocess_config=cfg, min_area_px=50.0)
+        assert len(detections) == len(placed)
+
+
+def test_max_area_and_empty_draw() -> None:
+    mask = np.zeros((200, 200), dtype=np.uint8)
+    cv2.circle(mask, (50, 50), 10, 255, -1)  # ~314 px
+    cv2.circle(mask, (140, 140), 30, 255, -1)  # ~2827 px
+
+    filtered = detect_contours(mask, min_area_px=100.0, max_area_px=1000.0)
+    assert len(filtered) == 1
+
+    empty_img = draw_detections(np.zeros((100, 100, 3), dtype=np.uint8), [])
+    assert empty_img.shape == (100, 100, 3)
+
+

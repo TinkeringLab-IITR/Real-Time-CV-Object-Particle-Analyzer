@@ -152,8 +152,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Week 1 OpenCV contour particle counter.")
     parser.add_argument("--image", type=Path, help="Path to an input image.")
     parser.add_argument("--demo", action="store_true", help="Run on a generated synthetic image.")
+    parser.add_argument(
+        "--method",
+        choices=("otsu", "adaptive"),
+        default="otsu",
+        help="Thresholding method.",
+    )
     parser.add_argument("--invert", action="store_true", help="Set if particles are darker than background.")
     parser.add_argument("--min-area", type=float, default=25.0, help="Minimum contour area in pixels.")
+    parser.add_argument("--exclude-borders", action="store_true", help="Ignore particles touching image borders.")
     parser.add_argument(
         "--output",
         type=Path,
@@ -171,9 +178,12 @@ def main() -> None:
             raise FileNotFoundError(f"Could not read image: {args.image}")
         source_label = str(args.image)
 
-    cfg = PreprocessConfig(invert=args.invert)
+    cfg = PreprocessConfig(threshold_method=args.method, invert=args.invert)
     detections, _, annotated = analyze_image(
-        image, preprocess_config=cfg, min_area_px=args.min_area
+        image,
+        preprocess_config=cfg,
+        min_area_px=args.min_area,
+        exclude_borders=args.exclude_borders,
     )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

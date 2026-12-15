@@ -37,12 +37,17 @@ def to_grayscale(image: np.ndarray) -> np.ndarray:
     if image is None or image.size == 0:
         raise ValueError("Input image is empty or None.")
     if image.ndim == 2:
-        return image
-    if image.ndim == 3 and image.shape[2] == 4:
-        return cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
-    if image.ndim == 3 and image.shape[2] == 3:
-        return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    raise ValueError(f"Unsupported image shape: {image.shape}")
+        gray = image
+    elif image.ndim == 3 and image.shape[2] == 4:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
+    elif image.ndim == 3 and image.shape[2] == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    else:
+        raise ValueError(f"Unsupported image shape: {image.shape}")
+
+    if gray.dtype != np.uint8:
+        gray = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+    return gray
 
 
 def apply_clahe(
@@ -79,13 +84,15 @@ def threshold_particles(
     if method == "adaptive":
         block_size = _ensure_odd(adaptive_block_size, minimum=3)
         thresh_type = cv2.THRESH_BINARY_INV if invert else cv2.THRESH_BINARY
+        # OpenCV compares src against (local_mean - C), so bright-on-dark needs -C.
+        c_value = adaptive_c if invert else -adaptive_c
         return cv2.adaptiveThreshold(
             gray,
             255,
             cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
             thresh_type,
             block_size,
-            adaptive_c,
+            c_value,
         )
 
     raise ValueError(f"Unsupported threshold method: {method}")
