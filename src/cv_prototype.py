@@ -40,84 +40,48 @@ diameters = []
 areas = []
 
 # finding all areas of contours and diameters
-# for indx in range(0, len(contours)):
-#     cur_area = cv.contourArea(contours[indx])
-#     if cur_area < 50 : continue
+for indx in range(0, len(contours)):
+    cur_area = cv.contourArea(contours[indx])
+    if cur_area < 50 : continue
 
-#     areas.append(cur_area)
-#     diameters.append(2 * np.sqrt( cur_area / np.pi ))
+    areas.append(cur_area)
+    diameters.append(2 * np.sqrt( cur_area / np.pi ))
 
-#     x, y, w, h = cv.boundingRect(contours[indx])
-#     cv.rectangle(blank, (x, y), (x + w, y + h), (0, 255, 0), 1)
-#     cv.putText(blank, f"{int(cur_area)}",
-#                 (x, y - 5),
-#                 cv.FONT_HERSHEY_SIMPLEX,
-#                 0.4, (255, 255, 255), 1)
+    x, y, w, h = cv.boundingRect(contours[indx])
+    cv.rectangle(blank, (x, y), (x + w, y + h), (0, 255, 0), 1)
+    cv.putText(blank, f"{int(cur_area)}",
+                (x, y - 5),
+                cv.FONT_HERSHEY_SIMPLEX,
+                0.4, (255, 255, 255), 1)
 
 
-#print(f"diameters : {diameters}")
-# print(f"areas : {areas}")
+print(f"diameters : {diameters}")
+print(f"areas : {areas}")
 
 # saving all the images
-# fig, axes = plt.subplots(2, 3, figsize=(12, 8))
-# axes[0, 0].imshow(cv.cvtColor(prototype, cv.COLOR_BGR2RGB))
-# axes[0, 0].set_title("Original")
-# axes[0, 1].imshow(gray, cmap="gray")
-# axes[0, 1].set_title("Grayscale")
-# axes[0, 2].imshow(blur, cmap="gray")
-# axes[0, 2].set_title("Blurred")
-# axes[1, 0].imshow(thres, cmap="gray")
-# axes[1, 0].set_title("Threshold")
-# axes[1, 1].imshow(cv.cvtColor(blank, cv.COLOR_BGR2RGB))
-# axes[1, 1].set_title(f"Contours ({len(areas)})")
-# axes[1, 2].axis("off")
-
-# for ax in axes.flat:
-#     ax.set_xticks([])
-#     ax.set_yticks([])
-
-# saving it in outputs
-# plt.tight_layout()
-# plt.savefig("outputs/week1_pipeline.png", dpi=150)
-
-#displaying images
-# cv.imshow('Original', prototype)
-# cv.imshow('Gray', gray)
-# cv.imshow('Binary', thres)
-# cv.imshow('Contours', blank)
-
-
-#<======================= WEEK-2 =====================>
-
-fig, axes = plt.subplots(4, 1, figsize=(10, 12))
-
-# 1. Distance Transform
-dilated = cv.morphologyEx(clean, cv.MORPH_DILATE, kernel)
-distTrans = cv.distanceTransform(dilated, cv.DIST_L2, 5)
-axes[0].imshow(distTrans, cmap="jet")
-axes[0].set_title("Distance Transform")
-
-# 2. Thresholding and Identifying Components
-_, distThresh = cv.threshold(distTrans, 15, 255, cv.THRESH_BINARY)
-distThresh = np.uint8(distThresh)
-
-_, labels = cv.connectedComponents(distThresh)
-axes[1].imshow(labels, cmap="nipy_spectral")
-axes[1].set_title("Connected Components (Markers)")
-
-# 3. Watershedding
-labels = np.int32(labels)
-labels = cv.watershed(prototype, labels)
-axes[2].imshow(labels)
-axes[2].set_title("Watershed labels")
-
-prototype[labels == -1] = [0, 0, 255]
-axes[3].imshow(cv.cvtColor(prototype, cv.COLOR_BGR2RGB))
-axes[3].set_title("Watershed Boundaries")
+fig, axes = plt.subplots(2, 3, figsize=(12, 8))
+axes[0, 0].imshow(cv.cvtColor(prototype, cv.COLOR_BGR2RGB))
+axes[0, 0].set_title("Original")
+axes[0, 1].imshow(gray, cmap="gray")
+axes[0, 1].set_title("Grayscale")
+axes[0, 2].imshow(blur, cmap="gray")
+axes[0, 2].set_title("Blurred")
+axes[1, 0].imshow(thres, cmap="gray")
+axes[1, 0].set_title("Threshold")
+axes[1, 1].imshow(cv.cvtColor(blank, cv.COLOR_BGR2RGB))
+axes[1, 1].set_title(f"Contours ({len(areas)})")
+axes[1, 2].axis("off")
 
 for ax in axes.flat:
     ax.set_xticks([])
     ax.set_yticks([])
 
+# saving it in outputs
 plt.tight_layout()
-plt.savefig("outputs/week2_watershed.png", dpi=150)
+plt.savefig("outputs/week1_pipeline.png", dpi=150)
+
+#displaying images
+cv.imshow('Original', prototype)
+cv.imshow('Gray', gray)
+cv.imshow('Binary', thres)
+cv.imshow('Contours', blank)
