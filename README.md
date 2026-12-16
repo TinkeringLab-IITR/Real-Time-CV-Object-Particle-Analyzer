@@ -22,4 +22,6 @@ pip install -r requirements.txt
 ```
 
 ## Limitations
-- To be documented as the pipeline is integrated and calibrated.
+- Generic pretrained `yolov8n-seg.pt` is trained on COCO (80 everyday classes) and does not natively recognize microscope/lab particles without fine-tuning on a custom particle dataset.
+- Classical Watershed segmentation is sensitive to lighting, contrast, and threshold tuning.
+- Pixel-to-micron calibration requires a known physical reference scale; uncalibrated runs report pixel dimensions only.

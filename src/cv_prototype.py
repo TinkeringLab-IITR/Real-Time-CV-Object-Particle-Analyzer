@@ -15,7 +15,7 @@ def make_synthetic_particles(count = 15, radius = 20, img_size = 500):
         cv.circle(img, [x_cord,y_cord], radius, [0,255,0], -1)
     return img
 
-prototype = cv.imread('data/coins_example.webp')
+prototype = cv.imread('data/coins_example.jpg')
 
 if prototype is None: prototype = make_synthetic_particles(count=20, radius=20)
 
