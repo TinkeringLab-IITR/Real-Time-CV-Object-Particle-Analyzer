@@ -21,6 +21,14 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+## Segmentation Comparison (Watershed vs. YOLOv8-seg)
+| Aspect | OpenCV Watershed | YOLOv8-seg (`ultralytics`) |
+|---|---|---|
+| **Training needed?** | No (works out-of-the-box) | Yes, for lab particles (COCO weights only know 80 everyday classes) |
+| **Speed (CPU)** | Very fast | Slower (neural network inference) |
+| **Overlapping objects** | Good when centers are distinct | Strong when fine-tuned on domain data |
+| **Sensitivity** | Sensitive to lighting, contrast, and threshold tuning | Robust to varied backgrounds once fine-tuned |
+
 ## Limitations
 - Generic pretrained `yolov8n-seg.pt` is trained on COCO (80 everyday classes) and does not natively recognize microscope/lab particles without fine-tuning on a custom particle dataset.
 - Classical Watershed segmentation is sensitive to lighting, contrast, and threshold tuning.
