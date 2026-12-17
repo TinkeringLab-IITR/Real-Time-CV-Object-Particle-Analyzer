@@ -27,6 +27,7 @@ class Analyzer:
         self.root = root
         root.title("IITR  /  Flat object analyzer")
         self.image = None
+        self.source = None
         self.points = []
         self.auto = False
         self.light = tk.BooleanVar()
@@ -61,7 +62,7 @@ class Analyzer:
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda event: self.draw())
         self.canvas.bind("<Button-1>", self.click)
-        self.selected = None
+        self.reset()
         self.reference.trace_add("write", lambda *_: self.reset())
         if PHOTO.exists():
             self.demo()
@@ -81,25 +82,25 @@ class Analyzer:
             messagebox.showerror("Camera", "Cannot open the default camera.")
             return
         self.camera_button.config(text="Freeze")
-        self.image = None
+        self.image = self.source = None
         self.canvas.delete("all")
         self.status.config(text="Waiting for camera")
-        self.source = "webcam"
         self.reset()
         self.next_frame()
 
     def next_frame(self):
         self.timer = None
         ok, frame = self.camera.read()
-        if not ok:
+        if not ok or frame is None or not frame.size:
             self.stop_camera()
+            self.status.config(text="Camera stopped. No new frame received.")
             messagebox.showerror("Camera", "No frame received. Camera stopped.")
             return
         changed = self.image is None or frame.shape != self.image.shape
-        self.image = frame
         if changed:
-            self.reset()
+            self.set_image(frame, "webcam")
         else:
+            self.image = frame
             self.refresh()
         self.timer = self.root.after(30, self.next_frame)
 
@@ -126,10 +127,13 @@ class Analyzer:
         except (OSError, cv2.error, ValueError) as exc:
             messagebox.showerror("Cannot open photo", str(exc))
             return False
-        self.source = Path(path).name
-        self.image = image
-        self.reset()
+        self.set_image(image, Path(path).name)
         return True
+
+    def set_image(self, image, source="memory"):
+        """Start a new measurement with a frame and its provenance together."""
+        self.image, self.source = image, source
+        self.reset()
 
     def open_file(self):
         path = filedialog.askopenfilename(filetypes=[("Images", "*.jpg *.jpeg *.png *.bmp")])
@@ -164,6 +168,8 @@ class Analyzer:
 
     def refresh(self):
         self.selected = None
+        self.estimate = self.factor = None
+        self.view = self.zoom = None
         self.boxes = []
         self.ms = None
         if self.auto:
@@ -171,7 +177,7 @@ class Analyzer:
         self.draw()
 
     def click(self, event):
-        if self.image is None:
+        if self.image is None or self.zoom is None:
             return
         x = round((event.x-self.left) / self.zoom)
         y = round((event.y-self.top) / self.zoom)
@@ -184,6 +190,7 @@ class Analyzer:
             hits = [i for i, (box, dims, _) in enumerate(self.boxes)
                     if dims and cv2.pointPolygonTest(box, (x, y), False) >= 0]
             self.selected = hits[0] if len(hits) == 1 else None
+            self.estimate = None
         else:
             if len(self.points) == 4:
                 self.points = self.points[:2]
@@ -262,7 +269,7 @@ class Analyzer:
         self.canvas.create_image(self.left, self.top, anchor="nw", image=self.preview)
 
     def save(self):
-        if self.image is not None:
+        if self.view is not None:
             self.stop_camera()
             self.folder.mkdir(parents=True, exist_ok=True)
             path = self.folder / datetime.now().strftime("%H%M%S-%f.png")
@@ -270,7 +277,7 @@ class Analyzer:
             messagebox.showinfo("Saved preview", str(path))
 
     def validate(self):
-        if not self.auto or self.selected is None:
+        if not self.auto or self.selected is None or self.estimate is None:
             messagebox.showinfo("Validation", "Select a verified rectangular outline first.")
             return
         name = simpledialog.askstring("Sample", "Object name and orientation")
@@ -288,7 +295,7 @@ class Analyzer:
             messagebox.showerror("Invalid measurement", str(exc))
             return
         self.folder.mkdir(parents=True, exist_ok=True)
-        row = [self.source, name, self.factor, *self.estimate, *sorted(actual, reverse=True),
+        row = [self.source or "memory", name, self.factor, *self.estimate, *sorted(actual, reverse=True),
                *reversed(delta), self.ms]
         with (self.folder / "validation.csv").open("a", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)

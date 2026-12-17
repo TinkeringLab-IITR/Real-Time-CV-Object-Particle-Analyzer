@@ -62,4 +62,16 @@ After validating the still setup, choose **Camera** and calibrate again. **Outli
 
 ### Tests
 
+To reproduce the Windows workflow from the repository root, use Python 3.12 with Tkinter and an interactive desktop. In PowerShell run
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest -v
+.\.venv\Scripts\python.exe check_ui.py
+.\.venv\Scripts\python.exe benchmark.py
+```
+
+The optional local photo test skips when the file is absent. The UI test always starts without a demo photo, generates a still image and simulates a webcam. The benchmark replaces the CSV and JSON files under `results/synthetic` and `results/stress`. Save prior runs elsewhere if needed.
+
 The standard unittest suite in test_analyzer.py covers scaling, invalid references, local photo decoding when available, rotated rectangles, polarity, rejected shapes and side errors. Running check_ui.py in the same environment exercises hidden Tk controls, temporary synthetic validation and a mock camera. Synthetic measurements are excluded from physical results.

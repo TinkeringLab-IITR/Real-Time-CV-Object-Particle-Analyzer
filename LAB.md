@@ -66,6 +66,8 @@ MAE averages absolute errors across both sorted sides on accepted trials. RMSE t
 
 ## Maintenance
 
+Follow the [Windows test sequence](README.md#tests) to run both benchmark datasets. In each output folder, check `trials.csv` for rejected cases and `summary.json` for the paired errors. These benchmarks require neither a local photograph nor camera access. Manual validation CSV rows identify the input by filename, `webcam` or `memory` for unnamed frames. Reset clears measurements but keeps the current input and session history.
+
 The original measurement.py and analyzer.py implement the introductory workflow. vision.py owns calibration, segmentation and tracking. lab.py handles the advanced interface and export. benchmark.py generates paired trials. The Windows workflow for PRs targeting Harshit-JR runs unit tests, simulated interface checks and benchmark regression checks. The balanced method must accept at least 90% of each synthetic set with accepted MAE at most 1 mm. These are regression guardrails for this renderer only.
 
 ## VisionMetrix controls

@@ -1,4 +1,5 @@
 ﻿import tkinter as tk
+import csv
 from tkinter import simpledialog
 from pathlib import Path
 import cv2
@@ -9,7 +10,14 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 w=tk.Tk()
 w.withdraw()
-a=Analyzer(w)
+with TemporaryDirectory() as empty, patch("analyzer.PHOTO", Path(empty)/"absent.jpg"):
+    a=Analyzer(w)
+assert a.image is None and a.source is None
+assert a.view is None and a.estimate is None
+a.save()
+with patch("analyzer.messagebox.showinfo") as notice:
+    a.validate()
+    notice.assert_called_once()
 a.canvas.winfo_width=lambda:800
 a.canvas.winfo_height=lambda:600
 a.draw()
@@ -20,6 +28,7 @@ a.reset()
 for x,y in [(10,10),(155,10),(200,200),(400,200)]:
     a.click(SimpleNamespace(x=x,y=y))
 assert '200.00 mm' in a.status.cget('text')
+assert a.factor == 1.0
 a.outlines()
 a.click(SimpleNamespace(x=300,y=250))
 with TemporaryDirectory() as d, patch.object(simpledialog,'askstring',return_value='synthetic'), patch.object(simpledialog,'askfloat',side_effect=[201,102]):
@@ -27,6 +36,34 @@ with TemporaryDirectory() as d, patch.object(simpledialog,'askstring',return_val
     a.validate()
     print(a.summary.cget('text'))
     assert '1.50 mm' in a.summary.cget('text')
+    with (a.folder/"validation.csv").open(encoding="utf-8") as stream:
+        row, = csv.DictReader(stream)
+    assert row["source"] == "memory"
+    assert float(row["est_long"]) == 200 and float(row["est_short"]) == 100
+    assert float(row["err_long"]) == 1 and float(row["err_short"]) == 2
+    still = a.folder/"still.png"
+    cv2.imencode(".png", a.image)[1].tofile(still)
+    assert a.load(still)
+    assert a.source == still.name and not a.points and not a.auto
+    assert a.selected is None and a.estimate is None and a.factor is None
+    for x,y in [(10,10),(155,10),(200,200),(400,200)]:
+        a.click(SimpleNamespace(x=x,y=y))
+    assert '200.00 mm' in a.status.cget('text')
+    a.reset()
+    assert a.source == still.name and a.factor is None and not a.points
+    with patch("analyzer.messagebox.showerror") as error:
+        assert not a.load(a.folder/"missing.png")
+        error.assert_called_once()
+    assert a.source == still.name and a.image is not None
+    assert a.load(still)
+    for x in (10,155):
+        a.click(SimpleNamespace(x=x,y=10))
+    a.outlines()
+    a.click(SimpleNamespace(x=300,y=250))
+    with patch.object(simpledialog, "askfloat", side_effect=[200,100]):
+        a.validate()
+    with (a.folder/"validation.csv").open(encoding="utf-8") as stream:
+        assert [r["source"] for r in csv.DictReader(stream)] == ["memory", still.name]
 with patch.object(cv2, 'VideoCapture') as capture:
     device = capture.return_value
     device.read.return_value = True, a.image.copy()
@@ -37,8 +74,15 @@ with patch.object(cv2, 'VideoCapture') as capture:
     a.outlines()
     a.click(SimpleNamespace(x=300,y=250))
     assert a.selected == 0 and a.camera is None
+    assert a.source == "webcam" and a.estimate == [200,100]
     device.release.assert_called_once()
     print('Camera simulation passed')
+    device.read.return_value = False, None
+    with patch("analyzer.messagebox.showerror") as error:
+        a.camera_toggle()
+        error.assert_called_once()
+    assert a.source is None and a.image is None and a.view is None
+    assert a.camera is None and a.estimate is None and not a.points
 from lab import Lab
 w.geometry("1x1+0+0")
 w.deiconify()
