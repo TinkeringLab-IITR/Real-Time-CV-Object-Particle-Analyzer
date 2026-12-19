@@ -1,7 +1,9 @@
 import cv2
+import sys
 
-image = cv2.imread("datasets/clean_particles.png")
+image_path = sys.argv[1] if len(sys.argv) > 1 else "datasets/clean_particles.png"
 
+image = cv2.imread(image_path)
 if image is None:
     raise FileNotFoundError("Input image not found")
 
