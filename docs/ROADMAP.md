@@ -33,8 +33,8 @@ segment every particle → measure it in microns → plot the distribution → e
 
 ### Week 1 — Classical pipeline
 - [x] **Day 1 (14 Dec):** Repo setup, roadmap
-- [ ] **Day 2 (19 Dec):** Package skeleton, synthetic particle image generator (known sizes = ground truth), tests
-- [ ] **Day 3 (19 Dec):** Preprocessing: grayscale, denoise, Otsu/adaptive threshold, morphology; tests on synthetic images
+- [x] **Day 2 (19 Dec):** Package skeleton, synthetic particle image generator (known sizes = ground truth), tests
+- [x] **Day 3 (19 Dec):** Preprocessing: grayscale, denoise, Otsu/adaptive threshold, morphology; tests on synthetic images
 - [ ] **Day 4 (20 Dec):** Contour-based detection + measurements (area, equivalent diameter, aspect ratio, circularity); edge-touching particle rejection
 - [ ] **Day 5 (20 Dec):** Watershed segmentation for touching/overlapping particles; accuracy test vs ground truth
 - [ ] **Day 6 (21 Dec):** Calibration module (pixels → µm) + PSD statistics (D10/D50/D90, span, histogram bins)
