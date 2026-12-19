@@ -12,6 +12,11 @@ from src.segmentation import segment_particles, draw_preview
 from src.measurements import measure_particles, calibration_from_reference
 from src.particle_stats import calculate_statistics, cumulative_distribution
 from src.visualization import create_overlay, size_colorbar
+from src.reliability_lab import (
+    flag_split_regions,
+    render_reliability_lab,
+    render_sensitivity
+)
 
 
 st.set_page_config(
@@ -34,6 +39,10 @@ def analyze(image, method, min_area, seed_ratio, polarity, scale):
     )
 
     measurements = measure_particles(contours, image.shape, scale)
+    if method == "watershed":
+        flag_split_regions(contours, mask, measurements)
+
+    stats = calculate_statistics(measurements, scale is not None)
     stats = calculate_statistics(measurements, scale is not None)
     overlay = create_overlay(image, contours, measurements)
 
@@ -345,7 +354,7 @@ st.sidebar.header("Analysis Settings")
 
 mode = st.sidebar.radio(
     "Analysis mode",
-    ["Image Analysis", "Video Analysis"]
+    ["Image Analysis", "Video Analysis", "Accuracy Lab"]
 )
 
 method = st.sidebar.selectbox(
@@ -459,7 +468,7 @@ if mode == "Image Analysis":
         st.info("Upload an image to begin analysis.")
 
 
-else:
+elif mode == "Video Analysis":
     st.subheader("Video Particle Analysis")
 
     uploaded_video = st.file_uploader(
@@ -484,3 +493,5 @@ else:
                 stride,
                 max_samples
             )
+else:
+    render_reliability_lab(settings)           
