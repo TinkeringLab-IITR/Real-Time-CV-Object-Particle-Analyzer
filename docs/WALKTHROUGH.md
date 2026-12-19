@@ -207,8 +207,8 @@ until nothing changes
   to 1.00.
 - **Dark or bright particles?** Two simple rules were tried: "compare the mean with the median", and
   "the border is background". The second one was right every time, until it was clear why: our test
-  images never had particles at the border. On cropped images it was right only about half of the time,
-  no better than tossing a coin. The rule we use compares each pixel with its own neighbourhood, and was
+  images never had particles at the border. On cropped images with uneven light it was right only about
+  half of the time, no better than tossing a coin. The rule we use compares each pixel with its own neighbourhood, and was
   right in every case tried. **A test can only find the problems it contains.**
 
 ### Other choices
@@ -258,7 +258,7 @@ Then change `uneven_light` in `CASES` to `0.8` and look at the picture again.
    It tries all 256 values and keeps the one with the smallest variance inside the two groups, which is
    the same as the largest difference between them. It works best when the histogram has two hills.
 2. **Why not use an adaptive threshold? It handles uneven light.**
-   It finds the particles but makes them too large, by 8–12% in area, and 23% out of focus. Its cut-off
+   It finds the particles but in most scenes makes them too large: 8–12% in area, and 23% out of focus. Its cut-off
    is close to the background and not half-way down the blurred edge. We measure sizes, so that matters.
 3. **Why divide by the lighting, and not subtract it?**
    Light multiplies brightness. Where it is half as strong, the difference between particle and
