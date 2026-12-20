@@ -269,3 +269,141 @@ Then change `uneven_light` in `CASES` to `0.8` and look at the picture again.
 5. **What do opening and closing do?**
    Opening is shrink, then grow: it removes small white specks. Closing is grow, then shrink: it fills
    small black gaps. We don't close, because that could join two neighbouring particles into one.
+
+---
+
+## Day 4 — From mask to measurements
+
+### What was built
+
+```python
+labels = label_blobs(mask)                # every particle gets its own number
+particles = measure_particles(labels)     # a list with the size and shape of each one
+particles[0].diameter, particles[0].aspect_ratio, particles[0].circularity
+```
+
+| Number | Meaning | Circle | Square |
+|---|---|---|---|
+| `area` | pixels inside the particle | | |
+| `diameter` | of the circle with the same area (Day 2) | | |
+| `aspect_ratio` | length divided by width | 1 | 1 |
+| `circularity` | how close the outline is to a circle: `4π · area / perimeter²` | 1 | 0.79 |
+| `length`, `width` | axes of the ellipse with the same area and aspect ratio | | |
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/segmentation.py` | `label_blobs`: a mask becomes a **label image**. |
+| `particle_analyzer/measurement.py` | `measure_particles`: a label image becomes a list of `Measurement`s. |
+| `scripts/compare_formulas.py` | Tests the formulas on drawn shapes. Makes the tables below. |
+| `tests/test_measurement.py` | Known shapes, tiny pictures that can be checked by hand, and whole photos. |
+
+### How it works
+
+**1. Number the particles.** `cv2.connectedComponents` starts at a white pixel, spreads to all white
+pixels connected to it, and calls that particle 1. Then it looks for the next white pixel.
+
+**2. Cut out each one.** `find_objects` gives the box around each number, so a particle is measured in its
+own small piece and not in the whole image. `labels[box] == label` matters: a neighbour can reach into
+the same box.
+
+**3. Leave out the ones at the edge.** If the box touches the edge of the image, we may see only half
+of the particle. Half of a 40 px particle isn't a 28 px particle.
+
+**4. Measure.**
+
+### The main lesson: the usual OpenCV functions are not accurate enough
+
+`contourArea`, `arcLength` and `minAreaRect` are the standard tutorial answer. We tried them on shapes
+with known values, 200 drawings each:
+
+| Shape | Area: pixels | Area: contour | Circularity: true | crossings | contour |
+|---|---|---|---|---|---|
+| Circle, 10 px | -0.2% | **-18.1%** | 1.00 | 1.00 | 0.89 |
+| Circle, 30 px | +0.0% | -6.0% | 1.00 | 1.00 | 0.90 |
+| Circle, 80 px | +0.0% | -2.2% | 1.00 | 1.00 | 0.90 |
+| Ellipse, 60 x 20 px | +0.0% | -6.4% | 0.66 | 0.66 | 0.58 |
+| Square, 30 px | +0.0% | -5.9% | 0.79 | 0.80 | 0.71 |
+
+**Area: count the pixels.** A contour runs through the *centres* of the outermost pixels, so half a
+pixel is missing all around. For small particles that is a lot.
+
+**Perimeter: count crossings.** Walking from pixel to pixel along a curved edge makes a staircase, which
+is longer than the curve, and a better camera doesn't help: the steps get smaller but there are more of
+them. That is why a perfect circle scores only 0.90. **Crofton's formula** takes another route. Lay
+parallel lines over the shape and count how often they cross its outline. A longer outline is crossed
+more often, and the geometry gives the exact factor. In pixels, a crossing is simply two neighbours
+where one is inside and the other is outside. We use lines in four directions.
+
+**Aspect ratio: how far the pixels spread.** Fitting the smallest rectangle fails for particles that are
+nearly round. Many rectangles have almost the same area then, so one stray pixel decides which is
+smallest, and it can be one turned by 45°:
+
+| True aspect ratio | Largest error: spread | Largest error: rectangle |
+|---|---|---|
+| 1.0 | 2% | 4% |
+| 1.1 | 2% | 9% |
+| 1.2 | 2% | 17% |
+| 1.5 | 2% | 15% |
+| 2.0 | 1% | 9% |
+
+In real photos, with noise, the rectangle was off by up to 30%. Instead we look at *all* pixels. The
+**covariance matrix** says how far they spread in x and y. Its two **eigenvalues** are the spread along
+the particle's own long and short axis, whichever way it is turned. The square root of their ratio is the
+aspect ratio.
+
+### Results on whole photos
+
+80 synthetic photos (normal, noisy, uneven light, out of focus), 3200 particles:
+
+- 20 pixels and larger: every diameter within **2.0%**. The average error is between −0.2% and +0.6%.
+- Smaller than 20 pixels: within 5.3%, and about 1% too small on average.
+
+### Why it was designed this way
+
+**Everything goes through a label image.** Day 5's watershed and Day 8's YOLO will give the same kind of
+result, so they can all use the same measuring code and be compared fairly. The synthetic truth is a
+label image too.
+
+**`diameter`, `length` and `width` are calculated, not stored.** They follow from the area and the aspect
+ratio, so they can never contradict them.
+
+**Cut-off particles are left out by default.** Someone who forgets about the edge should get right
+sizes, not wrong ones. `include_cut_off=True` brings them back.
+
+### Known limits (be honest about these if asked)
+
+- **Circularity depends a little on the angle.** With only four directions, a flat side that lies exactly
+  along one of them is seen 5% too short. A square scores between 0.77 and 0.89 depending on how it is
+  turned, and the right 0.79 on average.
+- **`length` is for ellipses.** A rectangle of 60 × 30 gets 68 × 34, because that is the ellipse with the
+  same area and aspect ratio. Its `diameter` and `aspect_ratio` are right.
+- **Leaving out the edge favours small particles**, because a large one touches the edge more often. In an
+  image of 640 × 480, about 11% of the 30 px particles are cut off, and 21% of the 60 px ones. This
+  matters when particles are large compared with the image.
+- Particles that touch are still measured as one. That is Day 5.
+
+### Try it
+
+```bash
+pip install -r requirements-dev.txt        # SciPy is new
+python -m scripts.compare_formulas
+```
+
+### Interview questions for Day 4
+1. **Why not use `cv2.contourArea`?**
+   The contour goes through the centres of the edge pixels, so half a pixel is lost all around. At 10
+   pixels across that is 18% of the area. Counting pixels has no such bias.
+2. **What is circularity, and what is difficult about it?**
+   `4π · area / perimeter²`: 1 for a circle, less for everything else. The difficulty is the perimeter.
+   Following pixels gives a staircase that is too long at any resolution, so we count line crossings.
+3. **How do you get the aspect ratio of a tilted particle?**
+   From the covariance matrix of its pixel positions. The eigenvalues are the spread along its own two
+   axes, so the angle doesn't matter. The ratio is the square root, because spread is a variance.
+4. **Why leave out particles at the edge, and what does that cost?**
+   Their real size is unknown. The cost is a small bias: large particles are cut off more often, so they
+   are slightly under-counted.
+5. **How do you know that your measurements are right?**
+   They are compared with shapes whose size is known from the formula they were drawn with, first as
+   perfect drawings and then as noisy photos.
