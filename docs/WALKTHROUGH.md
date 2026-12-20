@@ -407,3 +407,156 @@ python -m scripts.compare_formulas
 5. **How do you know that your measurements are right?**
    They are compared with shapes whose size is known from the formula they were drawn with, first as
    perfect drawings and then as noisy photos.
+
+---
+
+## Day 5 — Separating particles that touch
+
+### What was built
+
+```python
+labels = split_touching(mask)     # used instead of label_blobs(mask)
+```
+
+![Before and after splitting](images/splitting.png)
+
+This image has 90 particles. Counting white areas gives 74; after splitting it is 88. (Look in the middle:
+the orange shape is three particles that overlap so much that they stay together.)
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/segmentation.py` | `split_touching`, and `_lake_centres`, which decides how many particles there are. |
+| `particle_analyzer/evaluation.py` | `compare_labels`: scores a result against the truth. Day 9 will use it to compare with YOLO. |
+| `particle_analyzer/preprocessing.py` | New setting `fill_holes`, explained below. |
+| `scripts/compare_splitting.py` | Makes the table and the picture. |
+| `tests/test_segmentation.py`, `tests/test_evaluation.py` | Two discs, where geometry gives the answer; then whole photos. |
+
+### How the watershed works
+
+**1. Depth.** For every white pixel, the **distance transform** gives the distance to the nearest black
+pixel. In the middle of a particle that is half of its width. At the neck between two touching particles it
+is only half of the width of the neck. So the mask becomes a landscape of lakes: deep in the middle of
+each particle, shallow at the necks.
+
+**2. Starting points.** One per particle, at the deepest place. This is the difficult step.
+
+**3. Flood.** Water rises from all the starting points at once. Where two waters meet, there is the
+border. That is the **watershed**.
+
+### The difficult step: how many particles are there?
+
+The number of starting points decides everything. Too few, and particles stay merged. Too many, and
+single particles are cut up, because a slightly bumpy outline creates several local maxima of depth.
+
+**The textbook recipe** uses one cut-off: everything deeper than half of the *largest* depth in the image is
+a starting point. One large particle then sets the standard for all, and every particle less than half its
+size simply disappears.
+
+**Ours** asks about each maximum separately: *to get from here to a deeper place, how narrow is the neck
+on the way?* It only counts as a particle if the neck is narrower than **85%** of its own width. That is a
+ratio, so it means the same for a 10 px particle and a 200 px one.
+
+**How the code does it** (`_lake_centres`):
+
+1. Take the logarithm of the depth. Then "85% of" turns into "lower by a fixed step", because
+   `log(0.85 · d) = log(d) + log(0.85)`.
+2. Lower the whole landscape by that step.
+3. Let it grow back up, but a place can only get as high as the route to it allows
+   (*morphological reconstruction*). A small bump next to a higher peak drowns: the higher peak's level
+   spreads over it. A real particle behind a narrow neck keeps its own peak.
+4. The maxima that are left are the starting points.
+
+### Results
+
+Each cell: true particles found / found particles that are real / typical (median) error of the diameter.
+8 images per row; the particles are about 30 px across.
+
+| Scene | One blob, one particle | Textbook watershed | `split_touching` |
+|---|---|---|---|
+| Apart | 100.0% / 100.0% / 0.1% | 75.9% / 100.0% / 5.9% | 100.0% / 100.0% / 0.1% |
+| Apart, long (3 : 1) | 100.0% / 100.0% / 0.2% | 66.7% / 91.4% / 6.3% | 100.0% / 100.0% / 0.2% |
+| Touching | 97.4% / 99.7% / 0.1% | 64.2% / 97.5% / 5.6% | 100.0% / 100.0% / 0.1% |
+| Overlap up to 6 px | 81.4% / 97.3% / 0.2% | 62.5% / 97.8% / 5.6% | 99.9% / 100.0% / 0.2% |
+| Same, round only | 70.6% / 94.1% / 0.2% | 63.2% / 98.5% / 5.8% | 96.8% / 99.4% / 0.3% |
+| Same, noisy | 79.2% / 96.3% / 0.4% | 62.2% / 98.2% / 5.7% | 99.7% / 100.0% / 0.4% |
+| Same, mixed sizes | 78.9% / 97.5% / 0.3% | 18.4% / 96.7% / 3.5% | 97.8% / 100.0% / 0.3% |
+| Overlap up to 10 px | 68.8% / 93.4% / 0.2% | 60.8% / 95.8% / 5.8% | 94.6% / 99.4% / 0.3% |
+
+With this cut-off the textbook recipe is worse than doing nothing. It loses small particles, and OpenCV
+draws a line of "border" pixels around every particle, which takes about 6% off each diameter.
+
+To be fair to it, we also tried other cut-offs, from 10% to 70% of the largest depth. The best one for
+overlapping particles, 30%, finds 92%. But the same 30% finds only 53% when sizes are mixed, and there no
+value does better than 81%. One cut-off can't suit all sizes, and that is the real problem.
+
+**Why 85%?** Ratios from 60% to 90% were tried. Lower ones left more particles merged. At 90%, single
+particles began to be cut up. We also tried single grains that are not ellipses: at 85%, slightly lumpy
+ones were never cut, but 2% of the very lumpy ones were, and 4% of tiny grains with corners (16 px).
+
+### Filling holes: a question the program can't answer
+
+Day 3 fills every hole in the mask, because clear crystals often have a bright spot. But in a crowded
+image a hole can also be a **gap** between three particles that touch. When half of the image is
+covered, filling the gaps hurts:
+
+| Crowded image | Found | Correct |
+|---|---|---|
+| `fill_holes=True` | 86.0% | 97.4% |
+| `fill_holes=False` | 94.6% | 99.3% |
+
+We tried to tell the two apart automatically: by the shape of the hole, and by whether several particles
+meet there. Small gaps are as round as bright spots, and the second idea needs the answer (which
+particles are there?) before the question. Nothing worked for both kinds of image. A person sees at a
+glance whether the particles are clear or solid, so it is a setting. Filling is the default.
+
+### A trap worth remembering
+
+scikit-image has a ready-made function, `h_maxima`, for the "stands out by at least h" step. With decimal
+numbers it gave 97 starting points for 90 particles, with no error or warning. The version written out
+here gave 90 on the same image. Testing against ground truth is what showed it.
+
+### How `compare_labels` scores a result
+
+A found particle is correct if its **IoU** with a true one is above 0.5: pixels in both, divided by pixels
+in either. Above one half, it can only match one true particle, so nothing is counted twice. Then:
+
+- **recall** = correct / true particles. Falls when particles are missed or merged.
+- **precision** = correct / found particles. Falls when particles are invented or cut up.
+
+### Known limits (be honest about these if asked)
+
+- **Deep overlaps stay merged.** For two equal discs the neck is 85% wide when the centres are about one
+  radius apart. Closer than that, it counts as one particle.
+- **Overlapped particles are measured too small**, because the covered part can't be seen.
+- **Particles with a real waist**, like a peanut, are cut in two. Lower `neck_ratio` for those.
+- **Very small particles** (under about 15 px) are drawn with so few pixels that the neck ratio is rough.
+- **Speed.** 640 × 480 takes 0.04 s, 1920 × 1440 takes 0.8 s and 12 megapixels takes 5 s. The
+  performance day (Day 15) will look at this.
+
+### Try it
+
+```bash
+pip install -r requirements-dev.txt     # scikit-image is new
+python -m scripts.compare_splitting
+```
+
+Change `NECK_RATIO` in `segmentation.py` to `0.6`, then to `0.95`, and look at the picture each time.
+
+### Interview questions for Day 5
+1. **Explain the watershed algorithm.**
+   Turn the mask into a landscape with the distance transform, deep in the middle of each particle. Let
+   water rise from one starting point per particle. Where two waters meet is the border.
+2. **What is over-segmentation, and how do you prevent it?**
+   One particle being cut into several, because a bumpy outline gives several local maxima. We only keep
+   a maximum if the neck to a deeper one is narrower than 85% of its own width.
+3. **Why a ratio, and not a fixed number of pixels?**
+   A 3 px dent is a lot for a 10 px particle and nothing for a 200 px one. A ratio works for both, and the
+   logarithm turns it into a simple subtraction.
+4. **What are precision and recall here?**
+   Recall is the part of the true particles that we found; merging lowers it. Precision is the part of our
+   particles that are real; cutting up lowers it. You need both, because each is easy to get alone.
+5. **What is IoU, and why 0.5?**
+   Intersection over union: shared pixels divided by all pixels of the two. Above 0.5 a found particle can
+   match only one true particle, so the matching is never ambiguous.
