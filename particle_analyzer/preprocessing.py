@@ -36,6 +36,10 @@ class PreprocessSettings:
     denoise_size: int = 5  # median filter size in pixels. Odd, and smaller than any particle
     opening_size: int = 3  # specks smaller than this many pixels are removed
 
+    # Right for clear crystals, which often have a bright spot in the middle. Turn it off for solid
+    # particles in a crowded image, where a hole is a gap between particles that touch.
+    fill_holes: bool = True
+
     # Size of "the neighbourhood" of a pixel, as a fraction of the image's shorter side.
     window_fraction: float = 0.25
 
@@ -65,7 +69,7 @@ def make_mask(image: np.ndarray, settings: PreprocessSettings | None = None) -> 
         if settings.flatten:
             gray = flatten_light(gray)
         mask = otsu_threshold(gray, settings.min_contrast)
-    return clean_mask(mask, settings.opening_size)
+    return clean_mask(mask, settings.opening_size, settings.fill_holes)
 
 
 def to_grayscale(image: np.ndarray) -> np.ndarray:
@@ -174,14 +178,15 @@ def adaptive_threshold(gray: np.ndarray, window: int, offset: float) -> np.ndarr
     )
 
 
-def clean_mask(mask: np.ndarray, opening_size: int) -> np.ndarray:
+def clean_mask(mask: np.ndarray, opening_size: int, fill_holes: bool = True) -> np.ndarray:
     """Remove specks that are too small to be particles, and fill holes inside the real ones."""
     # Opening = shrink, then grow back. What disappears while shrinking does not come back.
     brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (opening_size, opening_size))
     opened = cv2.morphologyEx(mask, cv2.MORPH_OPEN, brush)
+    if not fill_holes:
+        return opened
 
-    # A clear crystal often has a bright spot in the middle. Keep only the outer outlines, and
-    # paint them in again as solid shapes.
+    # Keep only the outer outlines, and paint them in again as solid shapes.
     outlines, _ = cv2.findContours(opened, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     return cv2.drawContours(np.zeros_like(mask), outlines, -1, 255, thickness=cv2.FILLED)
 
