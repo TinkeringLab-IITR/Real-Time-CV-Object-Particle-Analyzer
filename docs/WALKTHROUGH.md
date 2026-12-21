@@ -560,3 +560,195 @@ Change `NECK_RATIO` in `segmentation.py` to `0.6`, then to `0.95`, and look at t
 5. **What is IoU, and why 0.5?**
    Intersection over union: shared pixels divided by all pixels of the two. Above 0.5 a found particle can
    match only one true particle, so the matching is never ambiguous.
+
+---
+
+## Day 6 — From pixels to microns, and from a list of sizes to a distribution
+
+### What was built
+
+```python
+from particle_analyzer.calibration import Calibration
+from particle_analyzer.distribution import histogram, percentile_uncertainty, summarize
+
+calibration = Calibration.from_scale_bar(bar_pixels=200, bar_microns=100)   # 0.5 µm per pixel, ±0.7%
+diameters = calibration.length([p.diameter for p in particles])               # now in µm
+
+summary = summarize(diameters, "volume")       # count, D10, D50, D90, mean, span
+bars = histogram(diameters, bins=20)            # share of particles in each size bin
+d50_error = percentile_uncertainty(diameters, 50, "volume", calibration.relative_uncertainty)
+d50_error.sampling, d50_error.scale, d50_error.total
+```
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/calibration.py` | `Calibration`: µm per pixel, and how sure we are of it. Made from a scale bar or two clicked points. |
+| `particle_analyzer/distribution.py` | D values, span, means, histogram, cumulative curve, and the uncertainty of a D value. |
+| `scripts/size_distribution.py` | Runs the whole pipeline on 10 synthetic images and compares with the truth. |
+| `tests/test_calibration.py`, `tests/test_distribution.py` | Small examples worked out by hand, a theory check, and the whole pipeline. |
+
+### Calibration
+
+An image has no units. Photograph something of known length (the scale bar the microscope software
+draws, or a **stage micrometer**: a glass slide with lines exactly 10 µm apart), count how many pixels it
+covers, and divide: 100 µm over 200 pixels is **0.5 µm per pixel**.
+
+Lengths scale by that number, areas by its square: one pixel is a square of 0.5 × 0.5 = 0.25 µm².
+
+**How sure are we of the scale?** Each end of the bar is read to about one pixel, because its edges are
+blurred. The two ends are read independently, so the errors don't simply add: they add like the sides
+of a right triangle (**in quadrature**), √(1² + 1²) = 1.4 pixels. On a 200 px bar that is **0.7%**. If the
+bar itself has a tolerance (a micrometer's certificate might say ±1 µm per 100 µm), that is a second,
+independent error and is added in quadrature too: 3% and 4% make 5%.
+
+Two lessons follow from the formula `1.4 / bar length`:
+
+- **Use the longest bar you can.** A bar 10 times longer gives a 10 times smaller error.
+- **It is systematic.** A wrong scale makes *every* particle too large by the same factor. Measuring
+  1000 particles instead of 100 doesn't help at all. That is why it is reported separately.
+
+### D10, D50, D90 and span
+
+Sort the particles by size. **D50** is the size that half of them are below; D10 and D90 the same for
+10% and 90%. **Span** = (D90 − D10) / D50 says how wide the distribution is compared with its middle:
+about 1 for a typical powder, small for a very uniform one.
+
+The span has no unit, and that gives a useful fact: a wrong scale multiplies D10, D50 and D90 by the
+same factor, so **the span doesn't change at all**. There is a test for that.
+
+**How exactly is a percentile read?** With 4 particles, each one covers 25% of the stack. We say a
+particle sits in the *middle* of its step (12.5%, 37.5%, 62.5%, 87.5%) and draw straight lines in between.
+So D50 of 1, 2, 3, 4 is 2.5. With equal weights this is a known rule, the **Hazen** percentile
+`(i − ½) / n`, and a test checks our answer against `np.percentile(..., method="hazen")`. It treats the
+smallest and the largest particle the same way, and it works unchanged when particles have different
+weights, which is what we need next.
+
+### Number-weighted or volume-weighted?
+
+| Weighting | Each particle counts | D50 means | Mean |
+|---|---|---|---|
+| number | once | half of the **particles** are smaller | D[1,0] = Σd / n |
+| volume | by its volume, d³ | half of the **material** is in smaller particles | D[4,3] = Σd⁴ / Σd³ |
+
+(For a sphere the volume is π/6 · d³, but π/6 is the same for every particle and cancels out.)
+
+The difference is large. 99 particles of 10 µm and one of 100 µm: the number D50 is 10 µm, but the big
+one holds 1000 / 1099 = 91% of the volume, so the volume D50 is near 100 µm. A chemist cares about the
+material (how fast it dissolves, how it flows), and **laser diffraction**, the usual lab instrument,
+reports volume. A microscope naturally counts particles. So we give both, and say which one we mean.
+
+**A theory check.** For log-normal sizes there is an exact formula (the **Hatch–Choate** relation): if the
+number median is m and the spread of ln d is s, the volume median is `m · exp(3s²)`. A test draws 200 000
+log-normal sizes and checks our volume D50 against the formula, to 1%. This checks the code with
+something that doesn't use the code.
+
+### Histogram
+
+`histogram` gives the share of particles (or of volume) in each size bin, adding up to 100%. The bins
+are **logarithmic** by default: each one is the same *factor* wider than the one before (10, 12.6, 15.8,
+20 ...), not the same number of µm. Sizes spread over factors, so a log-normal powder gives a symmetric
+bell, and the small particles aren't squeezed into the first bar. ISO 9276-1 draws it this way too.
+
+You can also pass the bin edges yourself, to put two samples on the same bins. Particles outside those
+edges still count in the total, so the bars then add up to less than 100%. That is on purpose: the
+missing part stays visible instead of being spread over the other bars.
+
+`cumulative_curve` gives the staircase that the D values are read from. Day 11 will plot both.
+
+### Uncertainty of a D value: the bootstrap
+
+We measured a few hundred particles, not all the billions in the jar. Another photo of the same powder
+would give a slightly different D50. How different?
+
+There is a formula for the median of normal data, but not for a volume-weighted D90 of a log-normal
+powder. The **bootstrap** needs no formula: from our n particles, draw n at random *with repeats*,
+work out D50 again, and do that 500 times. The spread (standard deviation) of those 500 answers shows
+how much the result depends on which particles we happened to catch. A test checks it against the
+known formula for the median, `√(π/2) · σ / √n`, where that formula exists: they agree to 15%.
+
+The two uncertainties are independent, so the total is again in quadrature:
+`total = √(sampling² + scale²)`.
+
+### Results
+
+`python -m scripts.size_distribution`: 10 images, 600 particles of 15 µm median, touching allowed, scale
+read from a 200 px bar.
+
+| Weighting | Value | True | Measured | ± sampling | ± scale | Error |
+|---|---|---|---|---|---|---|
+| number | D10 | 9.59 µm | 9.51 µm | 0.23 | 0.07 | -0.9% |
+| number | D50 | 14.74 µm | 14.70 µm | 0.26 | 0.10 | -0.2% |
+| number | D90 | 23.18 µm | 23.18 µm | 0.78 | 0.16 | -0.0% |
+| number | span | 0.922 | 0.930 | | | +0.8% |
+| volume | D10 | 13.64 µm | 13.61 µm | 0.20 | 0.10 | -0.2% |
+| volume | D50 | 21.08 µm | 21.11 µm | 0.65 | 0.15 | +0.1% |
+| volume | D90 | 33.50 µm | 33.54 µm | 2.77 | 0.24 | +0.1% |
+| volume | span | 0.942 | 0.944 | | | +0.2% |
+
+Every error is well inside the uncertainty we report, which is what an honest ± should do. Two more
+things to notice: the sampling error is larger than the scale error here, and the volume D90 is the
+least certain number, because it is decided by the few largest particles.
+
+How many particles do you need? The sampling uncertainty of D50 falls like 1 / √n:
+
+| Particles | Number D50 ± | Volume D50 ± |
+|---|---|---|
+| 25 | 11.9% | 10.0% |
+| 100 | 4.1% | 6.2% |
+| 400 | 2.1% | 4.4% |
+
+So one photo with 25 particles is a rough guess. For a volume D50 within a few percent you need several
+hundred particles, which means several photos. The video mode on Day 13 helps exactly with that.
+
+### Why it was designed this way
+
+**Calibration is its own small class.** The scale and its uncertainty always travel together, and the
+Streamlit app (Day 11) will make one from two clicked points with `from_points`.
+
+**The distribution functions don't know about pixels or µm.** They take any list of diameters. So they
+can be tested with small numbers worked out by hand, and used before and after calibration.
+
+**One percentile rule for both weightings.** "Each particle sits in the middle of its step" works for
+equal and unequal weights alike, so number and volume D values come from the same ten lines.
+
+**Sampling and scale uncertainty are kept apart.** They behave differently: more particles shrink one
+and not the other. A user who sees which one dominates knows what to improve.
+
+### Known limits (be honest about these if asked)
+
+- **Volume from a 2-D picture is a guess.** We see an outline and assume a sphere with the same area. For
+  flat or needle-like crystals the real volume is different, so compare volume D values with laser
+  diffraction with care.
+- **The bootstrap assumes the particles in the photo are a fair sample of the powder.** If big particles
+  settle at the bottom of the slide, or the edge rule leaves out more large ones (Day 4), no statistics
+  can see that.
+- **A scale bar drawn by software** is only as right as the microscope's own calibration. A stage
+  micrometer is better.
+
+### Try it
+
+```bash
+python -m scripts.size_distribution
+```
+
+Change `size_spread` in `SCENE` to `0.6` and see how much further apart the number and volume D values
+move, and how much less certain the volume D90 becomes.
+
+### Interview questions for Day 6
+1. **How do you convert pixels to microns, and what is the uncertainty?**
+   Divide the bar's length in µm by its length in pixels. Each end is read to about a pixel, so the error is
+   √2 pixels over the bar length: 0.7% for a 200 px bar. Areas use the square of the scale.
+2. **What are D10, D50, D90 and span?**
+   The sizes below which 10%, 50% and 90% of the particles (or volume) lie. Span = (D90 − D10) / D50,
+   the width of the distribution compared with its middle. It has no unit, so a wrong scale doesn't change it.
+3. **Number-weighted versus volume-weighted: which one and why?**
+   Number counts particles; volume counts material, d³ each. A few large particles hardly change the
+   first but dominate the second. Laser diffraction reports volume, so we give both and say which.
+4. **How do you know how certain your D50 is?**
+   Two parts. Sampling, by the bootstrap: resample our particles with repeats 500 times and look at the
+   spread of D50. Scale: the calibration's relative error times D50. They are independent, so add in quadrature.
+5. **Why can't measuring more particles fix a calibration error?**
+   It is systematic: every particle is wrong by the same factor, so averaging doesn't cancel it. Only a
+   better calibration does: a longer bar, a certified micrometer.

@@ -18,6 +18,9 @@ in labs working on crystallization, pharmaceuticals and materials science.
 
 - **Touching particles:** a watershed separates particles that touch or overlap a little. With overlaps of up
   to 6 pixels between 30-pixel particles it finds 97 to 100% of them, depending on their shape and size
+- **Microns and size distribution:** pixels to µm from a scale bar, then D10 / D50 / D90, span, mean and a
+  histogram, by number or by volume, each D value with its uncertainty (from the scale and from how many
+  particles were measured). On 600 synthetic particles every D value is within 1% of the truth
 
 ![Particles before and after splitting](docs/images/splitting.png)
 
@@ -26,9 +29,8 @@ in labs working on crystallization, pharmaceuticals and materials science.
 ## What it will do
 
 1. A second way to find particles, with a neural network (YOLOv8-seg), compared with this one
-2. Convert pixels to microns using a calibration scale
-3. Plot the size distribution live (histogram + cumulative curve, D10 / D50 / D90)
-4. Export a CSV and a short report
+2. Plot the size distribution live in an app (histogram + cumulative curve)
+3. Export a CSV and a short report
 
 ## Tech stack
 
@@ -43,19 +45,27 @@ pytest -q
 python -m scripts.compare_thresholds                # makes the picture and accuracy table
 python -m scripts.compare_formulas                  # why area and shape are measured the way they are
 python -m scripts.compare_splitting                 # how well touching particles are separated
+python -m scripts.size_distribution                 # image to D10 / D50 / D90 in µm, against the truth
 ```
 
 In your own code:
 
 ```python
 import cv2
+from particle_analyzer.calibration import Calibration
+from particle_analyzer.distribution import summarize
 from particle_analyzer.measurement import measure_particles
 from particle_analyzer.preprocessing import make_mask
 from particle_analyzer.segmentation import split_touching
 
 mask = make_mask(cv2.imread("my_image.png"))        # 255 = particle, 0 = background
-for particle in measure_particles(split_touching(mask)):
+particles = measure_particles(split_touching(mask))
+for particle in particles:
     print(particle.diameter, particle.aspect_ratio, particle.circularity)   # in pixels
+
+calibration = Calibration.from_scale_bar(bar_pixels=200, bar_microns=100)   # 0.5 µm per pixel
+summary = summarize(calibration.length([p.diameter for p in particles]), "volume")
+print(summary.d10, summary.d50, summary.d90, summary.span)                  # in µm
 ```
 
 ## Project structure
@@ -66,11 +76,14 @@ particle_analyzer/
   preprocessing.py   # image to black-and-white particle mask
   segmentation.py    # mask to separate, numbered particles (watershed)
   measurement.py     # size and shape of every particle
+  calibration.py     # pixels to µm, with the uncertainty of the scale
+  distribution.py    # D10 / D50 / D90, span, histogram, and their uncertainty
   evaluation.py      # compares found particles with the true ones
 scripts/
   compare_thresholds.py   # accuracy table and picture for the notes
   compare_formulas.py     # accuracy of different ways to measure size and shape
   compare_splitting.py    # accuracy of different ways to separate touching particles
+  size_distribution.py    # the whole pipeline in µm, against the truth
 tests/               # pytest suite
 docs/
   ROADMAP.md         # day-by-day build plan
