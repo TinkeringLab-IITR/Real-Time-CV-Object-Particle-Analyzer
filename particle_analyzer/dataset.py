@@ -183,15 +183,22 @@ def save_labelled_image(
     cv2.imwrite(str(image_path), image)
 
     height, width = image.shape[:2]
+    write_label_file(label_path(image_path), outlines, width, height)
+    return image_path
+
+
+def write_label_file(path: Path, outlines: list[Outline], width: int, height: int) -> None:
+    """One line per outline: class number, then the corners as fractions of the image size.
+
+    The exact reverse of `read_outlines`: add back the half pixel, divide by the image size.
+    """
     lines = []
     for outline in outlines:
         fractions = (outline.points + 0.5) / [width, height]
         coordinates = " ".join(f"{value:.6f}" for value in fractions.ravel())
         lines.append(f"{outline.class_id} {coordinates}")
-    path = label_path(image_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n" if lines else "")
-    return image_path
 
 
 def write_data_yaml(root: Path | str, class_names: list[str]) -> None:
