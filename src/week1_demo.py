@@ -1,23 +1,35 @@
-"""Week 1 demo: webcam/video/image capture + basic preprocessing + contour preview."""
+"""Week 1 demo: webcam/video/image/synthetic capture + preprocessing + contours + visual export."""
 
 import argparse
 from typing import Optional
 import cv2
 
 from capture import FrameSource
-from contours import annotate_contours, find_particle_contours
+from contours import (
+    annotate_contours,
+    find_particle_contours,
+    format_metrics_table,
+    measure_contours,
+)
 from preprocess import PreprocessConfig, preprocess_frame
+from synthetic import generate_synthetic_scene
+from visualize import save_pipeline_outputs
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Week 1: OpenCV webcam/video capture, preprocessing, and contours."
+        description="Week 1: OpenCV webcam/video/synthetic capture, preprocessing, and contours."
     )
     parser.add_argument(
         "--input",
         type=str,
         default=None,
         help="Optional path to a video or image file (uses live webcam if omitted).",
+    )
+    parser.add_argument(
+        "--synthetic",
+        action="store_true",
+        help="Run on a reproducible synthetic particle scene (no webcam or image needed).",
     )
     parser.add_argument("--camera", type=int, default=0, help="Webcam index (default: 0).")
     parser.add_argument("--adaptive", action="store_true", help="Use adaptive thresholding.")
@@ -28,9 +40,15 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--min-area", type=float, default=40.0, help="Min contour area in px.")
     parser.add_argument(
+        "--save-output",
+        type=str,
+        default=None,
+        help="Optional directory to save week1_pipeline.png and week1_annotated.png.",
+    )
+    parser.add_argument(
         "--headless",
         action="store_true",
-        help="Run without GUI windows and print detected count (useful for CI/testing).",
+        help="Run without GUI windows and print detected count & table (useful for CI/testing).",
     )
     parser.add_argument("--max-frames", type=int, default=0, help="Stop after N frames (0 = unlimited).")
     return parser.parse_args()
@@ -47,7 +65,13 @@ def main() -> int:
         invert_binary=not args.light_objects,
     )
 
-    source = FrameSource(source=args.input, camera_index=args.camera, loop_video=not args.headless)
+    synthetic_frame = None
+    source: Optional[FrameSource] = None
+    if args.synthetic:
+        synthetic_frame, _ = generate_synthetic_scene()
+    else:
+        source = FrameSource(source=args.input, camera_index=args.camera, loop_video=not args.headless)
+
     window_name = "Week 1 - Contours (q to quit)"
     mask_window = "Week 1 - Binary Mask"
 
@@ -60,9 +84,17 @@ def main() -> int:
         cv2.createTrackbar("MinArea", window_name, int(args.min_area), 1000, _noop)
 
     frame_idx = 0
+    saved_outputs = False
     try:
         while True:
-            ok, frame = source.read()
+            if synthetic_frame is not None:
+                ok, frame = True, synthetic_frame.copy()
+                is_single_image = True
+            else:
+                assert source is not None
+                ok, frame = source.read()
+                is_single_image = source.is_image
+
             if not ok or frame is None:
                 break
             frame_idx += 1
@@ -74,13 +106,23 @@ def main() -> int:
                 cfg.invert_binary = bool(cv2.getTrackbarPos("Invert", window_name))
                 min_area = float(max(1, cv2.getTrackbarPos("MinArea", window_name)))
 
-            _gray, _blurred, mask = preprocess_frame(frame, cfg)
+            gray, blurred, mask = preprocess_frame(frame, cfg)
             contours = find_particle_contours(mask, min_area_px=min_area)
+            metrics = measure_contours(contours)
             annotated, areas = annotate_contours(frame, contours)
+
+            if args.save_output and not saved_outputs:
+                pipeline_path, annotated_path = save_pipeline_outputs(
+                    args.save_output, frame, gray, blurred, mask, annotated, metrics
+                )
+                print(f"Saved pipeline overview: {pipeline_path}")
+                print(f"Saved annotated frame:   {annotated_path}")
+                saved_outputs = True
 
             if args.headless:
                 print(f"[Frame {frame_idx}] Objects={len(contours)} Areas(px)={[round(a, 1) for a in areas]}")
-                if source.is_image:
+                print(format_metrics_table(metrics))
+                if is_single_image:
                     break
             else:
                 cv2.imshow(window_name, annotated)
@@ -92,7 +134,8 @@ def main() -> int:
             if args.max_frames > 0 and frame_idx >= args.max_frames:
                 break
     finally:
-        source.release()
+        if source is not None:
+            source.release()
         if not args.headless:
             cv2.destroyAllWindows()
 
