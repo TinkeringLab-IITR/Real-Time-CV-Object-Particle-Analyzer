@@ -27,24 +27,29 @@ st.set_page_config(
 ROOT = Path(__file__).resolve().parent
 
 
-def analyze(image, method, min_area, seed_ratio, polarity, scale):
+def analyze(image, method, min_area, seed_ratio, polarity, scale,
+            repair_mask=False, enhance_contrast=False,
+            shape_profile="rounded", show_ids=True):
     start = time.perf_counter()
 
     contours, mask = segment_particles(
+
         image,
         method=method,
         min_area=min_area,
         seed_ratio=seed_ratio,
-        polarity=polarity
+        polarity=polarity,
+        repair_mask=repair_mask,
+        enhance_contrast=enhance_contrast
     )
-
-    measurements = measure_particles(contours, image.shape, scale)
+    measurements = measure_particles(
+        contours, image.shape, scale, shape_profile
+    )
     if method == "watershed":
         flag_split_regions(contours, mask, measurements)
 
     stats = calculate_statistics(measurements, scale is not None)
-    stats = calculate_statistics(measurements, scale is not None)
-    overlay = create_overlay(image, contours, measurements)
+    overlay = create_overlay(image, contours, measurements, show_ids)
 
     return {
         "contours": contours,
@@ -367,14 +372,39 @@ polarity = st.sidebar.selectbox(
     ["dark", "light"]
 )
 
-min_area = st.sidebar.slider(
+min_area = st.sidebar.number_input(
     "Minimum particle area (px²)",
-    10, 1000, 50
+    min_value=1,
+    max_value=1000000,
+    value=50,
+    step=10
 )
 
 seed_ratio = st.sidebar.slider(
     "Watershed seed threshold",
     0.40, 0.95, 0.75, 0.05
+)
+repair_mask = st.sidebar.checkbox(
+    "Repair hollow particle masks",
+    value=False,
+    help="Fills enclosed holes and closes small boundary gaps in solid particles."
+)
+
+enhance_contrast = st.sidebar.checkbox(
+    "Enhance image contrast",
+    value=False,
+    help="Applies CLAHE before thresholding. May also amplify noise."
+)
+
+shape_profile = st.sidebar.selectbox(
+    "Expected particle shape",
+    ["rounded", "rod-like / irregular"],
+    help="Controls shape-related warnings only; all measurements are retained."
+)
+
+show_ids = st.sidebar.checkbox(
+    "Show particle IDs",
+    value=True
 )
 
 st.sidebar.header("Calibration")
@@ -415,9 +445,12 @@ settings = {
     "min_area": min_area,
     "seed_ratio": seed_ratio,
     "polarity": polarity,
-    "scale": scale
+    "scale": scale,
+    "repair_mask": repair_mask,
+    "enhance_contrast": enhance_contrast,
+    "shape_profile": shape_profile,
+    "show_ids": show_ids
 }
-
 
 if mode == "Image Analysis":
     source = st.radio(
@@ -451,7 +484,38 @@ if mode == "Image Analysis":
             )
 
     if image is not None:
+        if st.checkbox("Analyze selected region (ROI)"):
+            height, width = image.shape[:2]
+
+            x0, x1 = st.slider(
+                "Horizontal region (pixels)",
+                0, width, (0, width),
+                key=f"roi_x_{width}_{height}"
+            )
+
+            y0, y1 = st.slider(
+                "Vertical region (pixels)",
+                0, height, (0, height),
+                key=f"roi_y_{width}_{height}"
+            )
+
+            if x1 - x0 < 5 or y1 - y0 < 5:
+                st.warning("Please select a region at least 5 × 5 pixels.")
+                st.stop()
+
+            image = image[y0:y1, x0:x1].copy()
+            st.caption(
+                f"Selected region: x={x0}–{x1}, y={y0}–{y1} px. "
+                "Coordinates and boundary warnings refer to this region."
+            )
+
         result = analyze(image, method, **settings)
+
+        if cv2.countNonZero(result["mask"]) / result["mask"].size > 0.8:
+            st.warning(
+                "More than 80% of the analysis region is foreground. "
+                "Check particle polarity or the selected region."
+            )
 
         render_results(image, result, scale)
 
@@ -494,4 +558,4 @@ elif mode == "Video Analysis":
                 max_samples
             )
 else:
-    render_reliability_lab(settings)           
+    render_reliability_lab(settings)

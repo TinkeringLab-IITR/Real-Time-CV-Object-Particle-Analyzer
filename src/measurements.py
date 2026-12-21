@@ -11,7 +11,8 @@ def calibration_from_reference(length_um, length_px):
     return length_um / length_px
 
 
-def measure_particles(contours, image_shape, scale=None):
+def measure_particles(contours, image_shape, scale=None,
+                      shape_profile="rounded"):
     measurements = []
     height, width = image_shape[:2]
 
@@ -47,11 +48,12 @@ def measure_particles(contours, image_shape, scale=None):
         if x <= 0 or y <= 0 or x + w >= width or y + h >= height:
             warnings.append("Touches image boundary")
 
-        if circularity < 0.65:
-            warnings.append("Low circularity")
+        if shape_profile == "rounded":
+            if circularity < 0.65:
+                warnings.append("Low circularity")
 
-        if aspect_ratio > 3:
-            warnings.append("Highly elongated or potentially merged")
+            if aspect_ratio > 3:
+                warnings.append("Highly elongated or potentially merged")
 
         if diameter < 12:
             warnings.append("Small particle - reduced precision")

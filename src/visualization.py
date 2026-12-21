@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 
 
-def create_overlay(image, contours, measurements):
+def create_overlay(image, contours, measurements, show_ids=True):
     output = image.copy()
     layer = image.copy()
 
@@ -46,16 +46,17 @@ def create_overlay(image, contours, measurements):
 
         cv2.drawContours(output, [contour], -1, border, 2)
 
-        x = int(particle["centroid_x"])
-        y = int(particle["centroid_y"])
+        if show_ids:
+            x = int(particle["centroid_x"])
+            y = int(particle["centroid_y"])
 
-        label = f"P{particle['particle_id']}"
+            label = f"P{particle['particle_id']}"
 
-        cv2.putText(
-            output, label, (x - 12, y),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.5, (255, 255, 255), 2
-        )
+            cv2.putText(
+                output, label, (x - 12, y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5, (255, 255, 255), 2
+            )
 
     return output
 

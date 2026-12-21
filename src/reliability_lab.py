@@ -181,10 +181,15 @@ def render_sensitivity(image, settings):
             method="watershed",
             min_area=settings["min_area"],
             seed_ratio=threshold,
-            polarity=settings["polarity"]
+            polarity=settings["polarity"],
+            repair_mask=settings.get("repair_mask", False),
+            enhance_contrast=settings.get("enhance_contrast", False)
         )
 
-        measurements = measure_particles(contours, image.shape, scale)
+        measurements = measure_particles(
+            contours, image.shape, scale,
+            settings.get("shape_profile", "rounded")
+        )
         stats = calculate_statistics(measurements, scale is not None)
 
         rows.append({
@@ -204,7 +209,10 @@ def render_sensitivity(image, settings):
     with right:
         unit = "µm" if scale is not None else "px"
         st.write(f"D50 vs. threshold ({unit})")
-        st.line_chart(table.set_index("Seed threshold")[["D50"]])
+        if table["D50"].notna().any():
+            st.line_chart(table.set_index("Seed threshold")[["D50"]])
+        else:
+            st.info("No particles detected at these thresholds.")
 
     st.dataframe(table.round(3), hide_index=True, width="stretch")
 
@@ -220,7 +228,8 @@ def render_reliability_lab(settings):
     st.caption(
         "Eight reproducible synthetic test images with known geometry. "
         "Diameter errors use the nominal full particle dimensions, "
-        "including particles partially hidden by overlap or clipping."
+        "including particles partially hidden by overlap or clipping. "
+        "Benchmark polarity follows each test case; diameter errors use pixels."
     )
 
     cases = build_cases()
@@ -234,11 +243,14 @@ def render_reliability_lab(settings):
                 method=method,
                 min_area=settings["min_area"],
                 seed_ratio=settings["seed_ratio"],
-                polarity=case["polarity"]
+                polarity=case["polarity"],
+                repair_mask=settings.get("repair_mask", False),
+                enhance_contrast=settings.get("enhance_contrast", False)
             )
 
             measurements = measure_particles(
-                contours, case["image"].shape
+                contours, case["image"].shape,
+                shape_profile=settings.get("shape_profile", "rounded")
             )
 
             if method == "watershed":
@@ -306,7 +318,8 @@ def render_reliability_lab(settings):
         create_overlay(
             selected["image"],
             selected["contours"],
-            selected["measurements"]
+            selected["measurements"],
+            show_ids=settings.get("show_ids", True)
         ),
         caption="Detected particles",
         channels="BGR",

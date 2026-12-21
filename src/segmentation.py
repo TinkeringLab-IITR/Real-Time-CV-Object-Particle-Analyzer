@@ -3,8 +3,35 @@ import numpy as np
 from pathlib import Path
 
 
-def preprocess_image(image, polarity="dark"):
+def fill_holes(binary):
+    padded = cv2.copyMakeBorder(
+        binary, 1, 1, 1, 1,
+        cv2.BORDER_CONSTANT, value=0
+    )
+
+    flood = padded.copy()
+
+    flood_mask = np.zeros(
+        (padded.shape[0] + 2, padded.shape[1] + 2),
+        dtype=np.uint8
+    )
+
+    cv2.floodFill(flood, flood_mask, (0, 0), 255)
+
+    holes = cv2.bitwise_not(flood)
+    filled = cv2.bitwise_or(padded, holes)
+
+    return filled[1:-1, 1:-1]
+
+def preprocess_image(image, polarity="dark", repair_mask=False,
+                     enhance_contrast=False):
+
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+    if enhance_contrast:
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        gray = clahe.apply(gray)
+
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
 
     threshold_type = (
@@ -16,9 +43,24 @@ def preprocess_image(image, polarity="dark"):
         blurred, 0, 255, threshold_type + cv2.THRESH_OTSU
     )
 
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    if repair_mask:
+        closing_kernel = cv2.getStructuringElement(
+            cv2.MORPH_ELLIPSE, (5, 5)
+        )
 
-    return cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
+        binary = cv2.morphologyEx(
+            binary, cv2.MORPH_CLOSE, closing_kernel
+        )
+
+        binary = fill_holes(binary)
+
+    opening_kernel = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (3, 3)
+    )
+
+    return cv2.morphologyEx(
+        binary, cv2.MORPH_OPEN, opening_kernel
+    )
 
 
 def external_contours(mask):
@@ -86,9 +128,10 @@ def watershed_contours(binary, seed_ratio=0.75, min_area=50):
 
 
 def segment_particles(image, method="contours", min_area=50,
-                      seed_ratio=0.75, polarity="dark"):
+                      seed_ratio=0.75, polarity="dark",
+                      repair_mask=False, enhance_contrast=False):
 
-    binary = preprocess_image(image, polarity)
+    binary = preprocess_image(image, polarity, repair_mask, enhance_contrast)
 
     if method == "contours":
         contours = external_contours(binary)
