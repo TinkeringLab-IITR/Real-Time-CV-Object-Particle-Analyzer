@@ -21,9 +21,10 @@ in labs working on crystallization, pharmaceuticals and materials science.
 - **Microns and size distribution:** pixels to µm from a scale bar, then D10 / D50 / D90, span, mean and a
   histogram, by number or by volume, each D value with its uncertainty (from the scale and from how many
   particles were measured). On 600 synthetic particles every D value is within 1% of the truth
-- **Hand-labelled datasets:** reads photos with particle outlines in the YOLOv8 segmentation format (a
-  Roboflow export), so any method can be scored against a person's outlines. How to pick one and what its
-  licence asks for: [docs/DATASET.md](docs/DATASET.md)
+- **Hand-labelled datasets:** reads photos with particle outlines in the YOLOv8 segmentation format, and
+  converts "COCO Segmentation" exports into it, so any method can be scored against a person's
+  outlines. The project uses 127 SEM photos of metal powders with 7086 hand-drawn outlines (see the
+  credit below). How to pick a dataset and what its licence asks for: [docs/DATASET.md](docs/DATASET.md)
 
 ![Particles before and after splitting](docs/images/splitting.png)
 
@@ -51,6 +52,8 @@ python -m scripts.compare_splitting                 # how well touching particle
 python -m scripts.size_distribution                 # image to D10 / D50 / D90 in µm, against the truth
 python -m scripts.make_synthetic_dataset data/raw/synthetic   # a dataset in the Roboflow format
 python -m scripts.dataset_summary data/raw/synthetic          # what is in a dataset
+python -m scripts.convert_coco data/powder-sem/train/_annotations.coco.json data/raw/powder-sem --valid 0.2
+python -m scripts.dataset_summary data/raw/powder-sem         # the real SEM powder photos
 ```
 
 In your own code:
@@ -85,6 +88,7 @@ particle_analyzer/
   distribution.py    # D10 / D50 / D90, span, histogram, and their uncertainty
   evaluation.py      # compares found particles with the true ones
   dataset.py         # reads and writes hand-labelled datasets (YOLOv8 segmentation format)
+  coco.py            # converts "COCO Segmentation" exports into that format
 scripts/
   compare_thresholds.py   # accuracy table and picture for the notes
   compare_formulas.py     # accuracy of different ways to measure size and shape
@@ -92,9 +96,19 @@ scripts/
   size_distribution.py    # the whole pipeline in µm, against the truth
   make_synthetic_dataset.py  # synthetic photos as a dataset
   dataset_summary.py      # photos, particles and sizes in a dataset
+  convert_coco.py         # a COCO Segmentation export into the YOLO layout
+data/
+  powder-sem/        # the real dataset, as exported (CC BY 4.0, see ATTRIBUTION.md)
 tests/               # pytest suite
 docs/
   ROADMAP.md         # day-by-day build plan
   DATASET.md         # choosing and downloading a dataset, and its licence
   WALKTHROUGH.md     # design notes and code walkthrough
 ```
+
+## Dataset credit
+
+*particleSegmentation* by *particleResearch*, from Roboflow Universe
+(https://universe.roboflow.com/particleresearch/particlesegmentation-ifufn), licensed under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Outlines converted to label images; no other
+changes.

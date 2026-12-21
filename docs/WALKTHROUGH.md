@@ -917,3 +917,125 @@ Open one of the `.txt` files in `data/raw/synthetic/train/labels/` and find a pa
    That it has outlines and not only boxes, that every particle is outlined, that the version doesn't
    stretch the photos, and the licence: CC BY needs credit, a link to the licence and a note of changes;
    no licence means we may not use it.
+
+## Day 7, part 2 — The real dataset arrives (in COCO format)
+
+### What was built
+
+The dataset is **particleSegmentation** by particleResearch (Roboflow Universe, CC BY 4.0): 127
+scanning electron microscope (SEM) photos of metal powders, with **7086 particles outlined by hand**.
+Some powders are smooth spheres, some are spheres with small "satellite" particles stuck on, some are
+jagged flakes: a good mix for testing.
+
+Roboflow offered "YOLOv8" for this project only under *Convert To Object Detection*, which replaces
+every outline with a box, and a box tells you nothing about size. So it was exported as **COCO
+Segmentation**, which keeps the outlines, and a converter turns it into the YOLO layout that the rest of
+the project (and YOLOv8-seg training on Day 8) already reads.
+
+```bash
+python -m scripts.convert_coco data/powder-sem/train/_annotations.coco.json data/raw/powder-sem --valid 0.2
+python -m scripts.dataset_summary data/raw/powder-sem
+```
+
+```
+Classes: ['Powder']
+train: 102 photos, 5337 particles     diameter in pixels: D10 22.2, D50 71.8, D90 140.0
+valid: 25 photos, 1749 particles      diameter in pixels: D10 27.2, D50 70.7, D90 133.0
+```
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/coco.py` | `read_coco` reads the JSON; `convert_coco_to_yolo` writes the YOLO layout. |
+| `particle_analyzer/dataset.py` | `write_label_file` split out of `save_labelled_image`, so both writers share it. |
+| `scripts/convert_coco.py` | The command above. |
+| `data/powder-sem/` | The export exactly as downloaded, plus `ATTRIBUTION.md`. |
+| `tests/test_coco.py` | 10 tests, below. |
+| `docs/DATASET.md` | The dataset table filled in, the COCO route, and the known problems. |
+
+### How COCO stores outlines
+
+One JSON file with three lists that point at each other by number:
+
+```json
+"categories":  [{"id": 0, "name": "particle-XSeX"}, {"id": 1, "name": "Powder"}]
+"images":      [{"id": 0, "file_name": "Cu-Ni-Powder_250x_6....jpg", "width": 1024, "height": 768}]
+"annotations": [{"image_id": 0, "category_id": 1, "segmentation": [[784.0, 306.0, 790.5, 301.0, ...]]}]
+```
+
+Two differences from YOLO's label files:
+
+| | YOLO `.txt` | COCO `.json` |
+|---|---|---|
+| Corners in | fractions of the image size (0 to 1) | pixels |
+| Classes | numbered 0, 1, 2, ... | any ids, with names |
+| Where | one text file per photo | one file for all photos |
+
+Both measure from the outer top left corner of the image, so a COCO corner becomes one of our points by
+subtracting **half a pixel** (our (0, 0) is the centre of the first pixel, as on Day 7). The overlay
+check below shows the outlines sit exactly on the particle edges.
+
+### Design choices
+
+**Convert once, instead of teaching every function two formats.** After conversion, the loader, the
+summary script, the evaluation and the YOLO training all see one format. A second format is one module,
+not a change everywhere.
+
+**Only categories that are used become classes.** Roboflow adds a category named after the project
+("particle-XSeX") that no outline uses. Keeping it would make "Powder" class 1 and add an empty class
+0 that YOLO would try to learn. So used categories are numbered from 0, in id order: "Powder" is 0.
+
+**An outline in pieces keeps its largest piece.** COCO allows one particle to be several polygons (when
+something lies across it). Our label image has one polygon per particle, so we keep the largest piece and
+*count* how often it happened, so it is reported rather than hidden. In this dataset: never.
+
+**Masks without polygons ("RLE") are refused** with a message saying what to export instead, rather than
+silently giving a particle with no shape.
+
+**Photos are copied byte for byte.** Decoding a JPEG and saving it again would compress it a second time
+and change pixel values a little. `shutil.copyfile` keeps the file exactly as labelled.
+
+**A fixed-seed split: 102 train, 25 valid.** The export had every photo in "train". A random choice with
+`seed=0` picks the same 25 photos on every computer, so results stay comparable from day to day.
+
+**The export is kept in git** (16 MB). CC BY 4.0 allows sharing with credit, so `ATTRIBUTION.md` sits next
+to it and the README carries the credit line. Without it, the scheduled builds, CI and the deployed app
+could never reach the photos. `data/raw/` (the converted copy) stays out of git, since it can always be
+made again.
+
+### Checking it is right
+
+- **By eye:** outlines drawn over two validation photos lie exactly on the particle edges, on both the
+  jagged and the round powders. A half-pixel or x/y mix-up would show at once.
+- **By test:** squares written as COCO, converted and loaded again come back with exactly the right area
+  and corner positions; class numbering, grouping by photo, sorting, pieces, refused masks, the split
+  and the byte-for-byte copy each have a test. 234 tests pass in total.
+
+### Known limits (be honest about these if asked)
+
+- No µm per pixel is stored. Comparing methods in pixels doesn't need it; sizes in µm need the scale bar
+  read with the Day 6 calibration.
+- 36 outlines are under 5 pixels and 307 under 15. The classical pipeline ignores specks that small on
+  purpose, so Day 9 reports results with and without them.
+- Particles cut by the photo edge are outlined; our measurement drops them, so Day 9 must drop them
+  from the hand labels too.
+- Photos come in series of the same powder, so a random split puts similar photos in both parts and
+  makes a trained model look slightly better than on a truly new powder.
+
+### Interview questions for Day 7, part 2
+1. **Why export COCO Segmentation instead of YOLOv8?**
+   For this project Roboflow listed YOLOv8 only as "Convert To Object Detection", which turns outlines
+   into boxes. Boxes give position, not size. COCO kept the polygons; we convert them ourselves.
+2. **How do you turn a COCO corner into the project's pixel coordinates?**
+   COCO measures in pixels from the image's outer corner; we measure from the centre of the first
+   pixel. Subtract 0.5 from x and y.
+3. **Why drop unused categories when numbering classes?**
+   Roboflow adds a project-name category with no outlines. Keeping it creates an empty class 0 and makes
+   the real class 1; YOLO would waste effort on a class that never appears.
+4. **Why a fixed random seed for the train/validation split?**
+   So everyone, and every later run, gets the same 25 validation photos. Otherwise scores change just
+   because different photos were chosen.
+5. **Is it allowed to put the dataset in a public repository?**
+   Yes for CC BY 4.0, if we credit the creator, link the licence and say what we changed. That is in
+   `ATTRIBUTION.md`, the README and `DATASET.md`. Without a licence it would not be allowed.

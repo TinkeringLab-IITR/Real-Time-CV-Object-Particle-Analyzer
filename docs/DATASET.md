@@ -28,11 +28,19 @@ A scale in µm is *not* needed: methods are compared in pixels, and calibration 
    versions exist, note it under "Known problems" below; sizes on Day 9 are then compared on the
    stretched photos, which is still fair between methods, but not with the real particles.
 2. *Augmentations* (flips, rotations, brightness) only apply to the training part. That is fine.
-3. Click **Download Dataset**, choose the format **YOLOv8**, and **Download zip to computer**. You
-   may need to sign in with a free Roboflow account.
+3. Click **Download Dataset**, choose a format, and **Download zip to computer**. You may need to
+   sign in with a free Roboflow account. In the format list, **YOLOv8 is sometimes listed only under
+   "Convert To Object Detection"**, which turns every outline into a box. Then choose **COCO
+   Segmentation** (first in the list) and convert it, as in step 4b.
 4. Unzip it into `data/raw/<dataset-name>/` in this project, so that `data/raw/<dataset-name>/data.yaml`
    exists. `data/raw/` is in `.gitignore`: datasets are large, and many licences don't let us
    re-publish the photos anyway.
+   4b. For a COCO Segmentation export, unzip it anywhere and convert it into the YOLO layout:
+
+   ```bash
+   python -m scripts.convert_coco <export>/train/_annotations.coco.json data/raw/<dataset-name> --valid 0.2
+   ```
+
 5. Check it:
 
    ```bash
@@ -63,30 +71,54 @@ common ones:
 | **CC BY-NC** (non-commercial) | For this student project, yes | As CC BY, and the results may not be sold. |
 | **No licence shown / "Private"** | **No** | Pick another dataset. No licence means all rights reserved. |
 
-We don't put the photos into this repository. The README and the Day 9 results name the dataset and its
-licence, with the credit line below. That is what CC BY asks for.
+Only put photos into this repository if the licence allows sharing them (CC BY and CC0 do; "no
+licence" does not), and always with the credit line. The dataset below is CC BY 4.0, so its export is
+kept in `data/powder-sem/` with an `ATTRIBUTION.md` next to it: that way the tests, the scheduled
+builds and the deployed app can all reach it without a manual download.
 
 ## The dataset we use
 
-Fill this in when the dataset is chosen:
-
 | | |
 |---|---|
-| Name | |
-| Link (with version number) | |
-| Creator | |
-| Licence | |
-| Downloaded on | |
-| Photos (train / valid / test) | |
-| Classes used | |
-| Preprocessing in that version | |
-| Changes we made | Outlines turned into label images by `particle_analyzer/dataset.py` |
+| Name | particleSegmentation |
+| Link (with version number) | https://universe.roboflow.com/particleresearch/particlesegmentation-ifufn (forked; our version 1) |
+| Creator | particleResearch |
+| Licence | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) |
+| Downloaded on | 21 Dec 2026, as "COCO Segmentation" |
+| What it shows | Scanning electron microscope (SEM) photos of metal powders: round, satellite-covered and jagged particles |
+| Photos | 127 (all "train" in the export; we split 102 train / 25 valid, seed 0) |
+| Particles outlined | 7086, 3 to 351 per photo |
+| Photo sizes | 1024×768 (122 photos), 1536×1024 (5 photos) |
+| Classes used | "Powder" (class 0). Roboflow's extra category "particle-XSeX" is unused and dropped |
+| Preprocessing in that version | None (no resize, no augmentation) |
+| Changes we made | Outlines converted to YOLO label files and label images; photos copied unchanged |
+
+Where it is: the export in `data/powder-sem/` (in git), converted with
+
+```bash
+python -m scripts.convert_coco data/powder-sem/train/_annotations.coco.json data/raw/powder-sem --valid 0.2
+python -m scripts.dataset_summary data/raw/powder-sem
+```
 
 Credit line for the README:
 
-> *&lt;Dataset name&gt;* by *&lt;creator&gt;*, from Roboflow Universe (&lt;link&gt;), licensed under
-> &lt;licence and link&gt;. Outlines converted to label images; no other changes.
+> *particleSegmentation* by *particleResearch*, from Roboflow Universe
+> (https://universe.roboflow.com/particleresearch/particlesegmentation-ifufn), licensed under
+> CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Outlines converted to label images; no
+> other changes.
 
 ### Known problems
 
-(Write down anything odd you notice: missing outlines, stretched photos, particles cut by the edge.)
+- **No µm scale in the labels.** Some file names give the magnification (250x, 500x, 1000X), but not
+  the µm per pixel. Day 9 compares methods in pixels, which needs no scale; for sizes in µm a photo's
+  scale bar must be read with the calibration tool (Day 6).
+- **Very small outlines.** 36 outlines are under 5 pixels across and 307 under 15. Our classical
+  pipeline drops specks that small on purpose, so Day 9 should report errors with and without them.
+- **Overlaps.** 162 outlines are more than 10% covered by another (particles lying on each other).
+  The later outline wins where they overlap, as for every dataset.
+- **Particles cut by the photo edge** are outlined too. Our measurement drops edge particles, so
+  Day 9 must drop them from the hand labels as well before counting.
+- **Similar photos in both parts.** The photos come in series from the same powder (HP743, Cu, Rec,
+  RHA, ...). A random split puts photos of one powder in both parts, so a model trained on train/
+  will look a little better on valid/ than on a truly new powder.
+
