@@ -34,6 +34,19 @@ class Particle:
         """Equivalent circular diameter: the circle that has the same area as this particle."""
         return 2 * math.sqrt(self.area / math.pi)
 
+    def outline(self, corners: int = 64) -> np.ndarray:
+        """`corners` points around the edge, as (x, y) rows: a polygon like a hand-drawn label.
+
+        A polygon with 64 corners has 0.16% less area than the ellipse around it.
+        """
+        t = np.linspace(0, 2 * math.pi, corners, endpoint=False)
+        along, across = self.length / 2 * np.cos(t), self.width / 2 * np.sin(t)
+        angle = math.radians(self.angle_deg)
+        # The opposite of the turn in _draw_labels: from the ellipse's own axes back to x and y.
+        x = self.x + along * math.cos(angle) - across * math.sin(angle)
+        y = self.y + along * math.sin(angle) + across * math.cos(angle)
+        return np.column_stack([x, y])
+
 
 @dataclass(frozen=True)
 class SyntheticSettings:

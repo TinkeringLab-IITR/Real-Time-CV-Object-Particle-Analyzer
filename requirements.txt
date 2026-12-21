@@ -2,3 +2,4 @@ numpy>=2.0
 scipy>=1.13
 scikit-image>=0.24
 opencv-python-headless>=4.10
+pyyaml>=6.0
