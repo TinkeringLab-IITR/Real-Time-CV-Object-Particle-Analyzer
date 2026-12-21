@@ -40,7 +40,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 6 (21 Dec):** Calibration module (pixels → µm) + PSD statistics (D10/D50/D90, span, histogram bins)
 
 ### Week 2 — Deep learning + dashboard
-- [ ] **Day 7 (21 Dec):** Pick an open microscopy/particle dataset (Roboflow Universe); data loader + licence notes
+- [x] **Day 7 (21 Dec):** Pick an open microscopy/particle dataset (Roboflow Universe); data loader + licence notes (loader, checks and DATASET.md done; the dataset itself is chosen and downloaded by hand)
 - [ ] **Day 8 (22 Dec):** YOLOv8-seg inference backend behind the same interface as the classical backend
 - [ ] **Day 9 (22 Dec):** Compare classical vs YOLO on the dataset (count error, size error); results table
 - [ ] **Day 10 (23 Dec):** Streamlit app: upload image, choose backend, segmented overlay

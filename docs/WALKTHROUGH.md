@@ -752,3 +752,168 @@ move, and how much less certain the volume D90 becomes.
 5. **Why can't measuring more particles fix a calibration error?**
    It is systematic: every particle is wrong by the same factor, so averaging doesn't cancel it. Only a
    better calibration does: a longer bar, a certified micrometer.
+
+---
+
+## Day 7 — Reading a real, hand-labelled dataset
+
+### What was built
+
+```python
+from particle_analyzer.dataset import load_dataset
+
+for sample in load_dataset("data/raw/my-dataset", split="valid"):
+    sample.image       # the photo, as stored
+    sample.outlines    # the particles a person outlined, as polygons in pixels
+    sample.labels      # the same as a label image: 0 = background, 1, 2, 3 ... = particles
+```
+
+The label image is exactly the kind that `split_touching` makes and that the synthetic images give. So
+on Day 9 the same `compare_labels` scores the classical method and YOLO against a person's outlines.
+
+How to choose and download a dataset, and what its licence asks of us, is in
+[DATASET.md](DATASET.md).
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/dataset.py` | Reads and writes the YOLO segmentation format: photos, outline files and `data.yaml`. |
+| `particle_analyzer/synthetic.py` | New: `Particle.outline()` gives a 64-corner polygon around each drawn ellipse. |
+| `scripts/dataset_summary.py` | Prints what is in a downloaded dataset: photos, particles, sizes, overlaps. |
+| `scripts/make_synthetic_dataset.py` | Writes synthetic photos in the same format, to try everything without a download. |
+| `docs/DATASET.md` | What to look for on Roboflow Universe, how to export, and the licence table. |
+| `tests/test_dataset.py` | Small files written by hand, and a round trip: synthetic photo → dataset → back. |
+
+### The format
+
+Roboflow's "YOLOv8" export, and what Ultralytics trains on:
+
+```
+data.yaml                 class names
+train/images/a.jpg        a photo
+train/labels/a.txt        its outlines: same name, .txt
+valid/...  test/...
+```
+
+One line per particle: the class number, then the corners of the outline as `x y` pairs.
+
+```
+0 0.412 0.300 0.418 0.296 0.425 0.301 ...
+```
+
+The numbers are **fractions** of the image width and height, not pixels, so the labels stay right if the
+photo is resized.
+
+### How it works
+
+**1. Find the photos.** `find_images` looks in `valid/images` (Roboflow's layout) and in `images/val`
+(Ultralytics' own). Roboflow says "valid" and Ultralytics "val", so both names are accepted. The photos
+are sorted by name, so the order is the same on every computer.
+
+**2. Find each photo's labels.** `label_path` replaces the *last* folder called `images` with `labels`
+and the ending with `.txt`. That is the rule Ultralytics uses. "Last" matters if a folder higher up is
+also called `images`. A photo with no label file is a photo with no particles, which is allowed.
+
+**3. Read the outlines.** `read_outlines` turns each line into an `Outline`: fractions times the width
+and height, minus half a pixel (see below). It refuses lines that are boxes (exactly 4 numbers) or that
+don't form x y pairs of at least 3 corners, and says which file and line. Corners a hair outside the image
+(hand-drawn outlines often are) are moved onto the edge.
+
+**4. Paint them.** `outlines_to_labels` gives every pixel whose *centre* is inside outline number k the
+value k, using scikit-image's `polygon`. Where two outlines overlap, the later one wins, like a particle
+lying on top of another.
+
+**5. One photo at a time.** `load_dataset` is a **generator** (it uses `yield`): each photo is loaded when
+the loop asks for it. A dataset of 2000 photos doesn't have to fit in memory.
+
+### Half a pixel
+
+In this project, (0, 0) is the **centre** of the top left pixel: that is what `np.indices` and the mean of
+pixel positions give. The YOLO fractions measure from the **outer edge** of the image: 0 is the left side
+of the first pixel. The centre of the first pixel is half a pixel in from that edge. So
+
+```
+x in our pixels = fraction × width − 0.5
+```
+
+Without the 0.5, every outline would be painted half a pixel off. That doesn't change sizes, but it does
+change which pixels count as inside, and so the IoU on Day 9. A test checks it with numbers worked out
+by hand, and the round trip (below) checks that writing and reading undo each other.
+
+### The shoelace formula
+
+The true size of an outlined particle could be read from the painted pixels. But the polygon itself has
+an exact area, without pixels: walk round the corners and add up `x₁·y₂ − x₂·y₁` for every side. Half of
+the total is the area. (Each term is twice the area of the triangle between that side and the point (0, 0).
+Going round the polygon, the triangles outside it are counted once forwards and once backwards and
+cancel.) The absolute value makes the direction of the walk not matter. `Outline.diameter` then uses
+the same `2·√(A/π)` as everything else.
+
+### The round trip test
+
+The best test of a reader is a writer. `save_labelled_image` writes a photo and its outlines in the same
+format, and `Particle.outline()` gives each synthetic ellipse as a 64-corner polygon. The test writes
+four synthetic photos as a dataset, reads them back, and compares with the original truth:
+
+- every particle is found again (recall and precision 100%), each diameter within 2%;
+- the polygon diameters agree with the drawn ellipses to 0.1%. A polygon with 64 corners has 0.16% less
+  area than the ellipse around it, which is 0.08% in diameter.
+
+So when Day 9 finds an error on a real dataset, it is the method's error, not the reader's.
+
+### Why it was designed this way
+
+**Turn outlines into a label image, the same as everything else.** Then one scoring function compares
+every method with every kind of truth: synthetic, hand-labelled, and later YOLO's own.
+
+**Keep the outlines too.** The polygon gives the exact area the person drew, and Day 8 needs outlines to
+train YOLO.
+
+**Refuse box labels loudly.** A box gives no size. Quietly turning boxes into rectangles would produce
+numbers that look like results and aren't.
+
+**`data.yaml` with paths next to it.** We write `train: train/images`, relative to the folder that holds
+`data.yaml`. Ultralytics then finds the photos wherever the folder is moved. (Roboflow's own exports often
+say `../train/images`, which works only from one particular folder.)
+
+**Datasets stay out of git.** They are large, and many licences don't allow re-publishing the photos.
+`data/raw/` is in `.gitignore`; DATASET.md says where to put the files and how to credit them.
+
+### Known limits (be honest about these if asked)
+
+- **Stretched photos.** Many Roboflow versions resize every photo to 640 × 640 by *stretching* it. Circles
+  become ellipses and sizes change. DATASET.md says how to avoid it; it can't be undone afterwards.
+- **A person's outline is not the truth either.** It is usually a pixel or two too large or too small, and
+  different people draw differently. On real data we measure agreement with a person, not accuracy.
+- **Overlaps lose information.** Where two outlines overlap, the covered part of the lower one is lost in
+  the label image. `Outline.area` still has the full drawn area.
+- **No real dataset is in this repository yet.** All tests use synthetic photos written by the tests
+  themselves. A real one must be chosen and downloaded by hand (see DATASET.md).
+
+### Try it
+
+```bash
+python -m scripts.make_synthetic_dataset data/raw/synthetic --images 40
+python -m scripts.dataset_summary data/raw/synthetic
+```
+
+Open one of the `.txt` files in `data/raw/synthetic/train/labels/` and find a particle's corners by hand.
+
+### Interview questions for Day 7
+1. **What does a YOLO segmentation label file contain?**
+   One line per object: the class number, then the outline's corners as x y pairs, as fractions of the
+   image width and height between 0 and 1. The file has the same name as the photo.
+2. **Why convert the outlines to a label image?**
+   It is the same form as the watershed's result and the synthetic truth, so one scoring function
+   (IoU matching, recall, precision, size error) compares everything fairly.
+3. **What is the shoelace formula?**
+   The area of a polygon from its corners: half the absolute sum of x₁·y₂ − x₂·y₁ over all sides. It is
+   exact, so the true size doesn't depend on how the outline is painted into pixels.
+4. **Why the half-pixel shift?**
+   YOLO measures from the outer edge of the image, our code from the centre of the first pixel. Without
+   the shift, every outline is painted half a pixel off, which changes the IoU.
+5. **What must you check before using a Roboflow dataset?**
+   That it has outlines and not only boxes, that every particle is outlined, that the version doesn't
+   stretch the photos, and the licence: CC BY needs credit, a link to the licence and a note of changes;
+   no licence means we may not use it.

@@ -21,6 +21,9 @@ in labs working on crystallization, pharmaceuticals and materials science.
 - **Microns and size distribution:** pixels to µm from a scale bar, then D10 / D50 / D90, span, mean and a
   histogram, by number or by volume, each D value with its uncertainty (from the scale and from how many
   particles were measured). On 600 synthetic particles every D value is within 1% of the truth
+- **Hand-labelled datasets:** reads photos with particle outlines in the YOLOv8 segmentation format (a
+  Roboflow export), so any method can be scored against a person's outlines. How to pick one and what its
+  licence asks for: [docs/DATASET.md](docs/DATASET.md)
 
 ![Particles before and after splitting](docs/images/splitting.png)
 
@@ -46,6 +49,8 @@ python -m scripts.compare_thresholds                # makes the picture and accu
 python -m scripts.compare_formulas                  # why area and shape are measured the way they are
 python -m scripts.compare_splitting                 # how well touching particles are separated
 python -m scripts.size_distribution                 # image to D10 / D50 / D90 in µm, against the truth
+python -m scripts.make_synthetic_dataset data/raw/synthetic   # a dataset in the Roboflow format
+python -m scripts.dataset_summary data/raw/synthetic          # what is in a dataset
 ```
 
 In your own code:
@@ -79,13 +84,17 @@ particle_analyzer/
   calibration.py     # pixels to µm, with the uncertainty of the scale
   distribution.py    # D10 / D50 / D90, span, histogram, and their uncertainty
   evaluation.py      # compares found particles with the true ones
+  dataset.py         # reads and writes hand-labelled datasets (YOLOv8 segmentation format)
 scripts/
   compare_thresholds.py   # accuracy table and picture for the notes
   compare_formulas.py     # accuracy of different ways to measure size and shape
   compare_splitting.py    # accuracy of different ways to separate touching particles
   size_distribution.py    # the whole pipeline in µm, against the truth
+  make_synthetic_dataset.py  # synthetic photos as a dataset
+  dataset_summary.py      # photos, particles and sizes in a dataset
 tests/               # pytest suite
 docs/
   ROADMAP.md         # day-by-day build plan
+  DATASET.md         # choosing and downloading a dataset, and its licence
   WALKTHROUGH.md     # design notes and code walkthrough
 ```
