@@ -59,3 +59,53 @@ def test_scores_of_several_images_add_up():
 def test_images_of_different_size_are_refused():
     with pytest.raises(ValueError, match="same size"):
         compare_labels(row(1, 1), row(1))
+
+
+def test_f1_needs_both_recall_and_precision():
+    assert Score(10, 10, [0.0] * 5).f1 == 0.5
+    assert Score(10, 30, [0.0] * 10).f1 == 0.5  # everything found, but two thirds is nonsense
+    assert Score(0, 0, []).f1 == 1
+
+
+# --- Leaving particles out ------------------------------------------------------------------------
+
+
+def square(labels, number, left, size, top=5):
+    labels[top : top + size, left : left + size] = number
+
+
+def picture(*squares):
+    """A 30 x 60 label image. Each square is (number, left, size)."""
+    labels = np.zeros((30, 60), dtype=np.int32)
+    for number, left, size in squares:
+        square(labels, number, left, size)
+    return labels
+
+
+def test_a_small_particle_is_neither_missed_nor_a_mistake():
+    truth = picture((1, 5, 12), (2, 30, 4))
+    large_only = picture((1, 5, 12))
+    assert compare_labels(large_only, truth, min_diameter=10) == Score(1, 1, [0])
+    assert compare_labels(truth, truth, min_diameter=10) == Score(1, 1, [0])
+
+
+def test_a_small_thing_where_nothing_is_does_not_count_but_a_large_one_does():
+    truth = picture((1, 5, 12))
+    assert compare_labels(picture((1, 5, 12), (2, 30, 4)), truth, min_diameter=10).precision == 1
+    assert compare_labels(picture((1, 5, 12), (2, 30, 14)), truth, min_diameter=10).precision == 0.5
+
+
+def test_the_true_size_decides_when_the_two_sizes_are_on_either_side_of_the_limit():
+    larger, smaller = picture((1, 5, 10)), picture((1, 5, 9))  # diameters 11.3 and 10.2
+    found_too_small = compare_labels(smaller, larger, min_diameter=11)
+    assert (found_too_small.true_count, found_too_small.found_count) == (1, 1)
+    assert found_too_small.diameter_errors == pytest.approx([-0.1])
+    assert compare_labels(larger, smaller, min_diameter=11) == Score(0, 0, [])
+
+
+@pytest.mark.parametrize("turns", range(4))
+def test_particles_cut_off_by_any_edge_are_left_out(turns):
+    truth = picture((1, 0, 12), (2, 30, 12))  # the first one touches the left edge
+    truth = np.rot90(truth, turns)
+    assert compare_labels(truth, truth) == Score(2, 2, [0, 0])
+    assert compare_labels(truth, truth, skip_cut_off=True) == Score(1, 1, [0])
