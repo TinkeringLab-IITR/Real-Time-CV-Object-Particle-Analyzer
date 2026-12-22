@@ -28,3 +28,26 @@ git tag m1 && git push -u origin main --tags
 
 
 Every commit leaves the repo in a working state: `pytest` passes from commit 3 on.
+
+---
+
+# Stage 2 commit plan (pre-processing)
+
+Run from the repo root on top of the Stage 1 commits (tag `m1`).
+
+| # | Files | Commit message |
+|---|---|---|
+| 1 | `src/psa/synthetic.py` | `feat(data): degrade() adds noise, vignetting, low contrast and glare to clean images` |
+| 2 | `src/psa/preprocess.py`, `tests/test_preprocess.py` | `feat(preprocess): to_gray, denoise, enhance_contrast, correct_background, preprocess with tests` |
+| 3 | `notebooks/02_preprocessing.ipynb` | `docs(notebook): 02 pre-processing with before/after images and histograms` |
+| 4 | `docs/stage2_concepts.md`, `docs/commit_plan.md`, `README.md`, `src/psa/__init__.py`, `pyproject.toml` | `docs: stage 2 concept notes, README and version 0.2.0` |
+
+```bash
+git add src/psa/synthetic.py && git commit -m "feat(data): degrade() adds noise, vignetting, low contrast and glare to clean images"
+git add src/psa/preprocess.py tests/test_preprocess.py && git commit -m "feat(preprocess): to_gray, denoise, enhance_contrast, correct_background, preprocess with tests"
+git add notebooks/02_preprocessing.ipynb && git commit -m "docs(notebook): 02 pre-processing with before/after images and histograms"
+git add docs/stage2_concepts.md docs/commit_plan.md README.md src/psa/__init__.py pyproject.toml && git commit -m "docs: stage 2 concept notes, README and version 0.2.0"
+git tag m2 && git push -u origin main --tags
+```
+
+`pytest` passes after every Stage 2 commit (50 tests from commit 2 on).

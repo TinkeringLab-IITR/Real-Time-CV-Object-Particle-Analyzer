@@ -105,3 +105,54 @@ def particles_to_csv(particles: list[Particle], path, um_per_px: float | None = 
             if um_per_px:
                 row.append(round(p.diameter_px * um_per_px, 3))
             w.writerow(row)
+
+
+def degrade(
+    img: np.ndarray,
+    vignetting: float = 0.0,
+    gradient: float = 0.0,
+    contrast: float = 1.0,
+    gaussian_noise: float = 0.0,
+    salt_pepper: float = 0.0,
+    glare_spots: int = 0,
+    seed: int | None = 0,
+) -> np.ndarray:
+    """Add the defects of real microscope/camera images to a clean image.
+
+    Used to test pre-processing: we know the clean image, so we can check how
+    much of the damage each filter undoes. All amounts are fractions of the
+    full intensity range. Returns the same dtype (uint8 or uint16) and shape.
+
+    vignetting      corners darker by this fraction (0.5 = corners at 50 %)
+    gradient        left-to-right illumination change (0.3 = +/-15 % across)
+    contrast        < 1 squeezes intensities toward mid-grey (0.4 = faint image)
+    gaussian_noise  std of additive sensor noise
+    salt_pepper     fraction of pixels set to pure black or white (dead/hot pixels, dust)
+    glare_spots     number of small saturated highlights (reflections on crystals)
+    """
+    if img.dtype not in (np.uint8, np.uint16) or img.ndim != 2:
+        raise ValueError(f"degrade expects a 2D uint8 or uint16 image, got {img.dtype} {img.shape}")
+    rng = np.random.default_rng(seed)
+    max_val = float(np.iinfo(img.dtype).max)
+    h, w = img.shape
+    f = img.astype(np.float32) / max_val
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+
+    f = 0.5 + contrast * (f - 0.5)
+    if vignetting:
+        r2 = ((xx - w / 2) ** 2 + (yy - h / 2) ** 2) / ((w / 2) ** 2 + (h / 2) ** 2)
+        f = f * (1.0 - vignetting * r2)
+    if gradient:
+        f = f * (1.0 + gradient * (xx / (w - 1) - 0.5))
+    for _ in range(int(glare_spots)):
+        cx, cy = rng.uniform(0, w), rng.uniform(0, h)
+        s = rng.uniform(2.0, 5.0)
+        f = f + 1.5 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * s * s))
+    if gaussian_noise:
+        f = f + rng.normal(0.0, gaussian_noise, f.shape).astype(np.float32)
+    f = np.clip(f, 0.0, 1.0)
+    if salt_pepper:
+        u = rng.random(f.shape)
+        f[u < salt_pepper / 2] = 0.0
+        f[u > 1 - salt_pepper / 2] = 1.0
+    return (f * max_val).round().astype(img.dtype)
