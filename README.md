@@ -28,6 +28,25 @@ in labs working on crystallization, pharmaceuticals and materials science.
 - **Two ways to find particles:** the classical one above, and a neural network (YOLOv8-seg) trained further
   on those SEM photos. Both give the same kind of result, so everything after them stays the same
 
+### Which one is better?
+
+On 25 real SEM photos that neither method had seen, against outlines drawn by hand (1283 particles of at least
+15 pixels, values for a typical particle or photo):
+
+| Method | Found | Correct | Size error | Count error | D50 error |
+|---|---|---|---|---|---|
+| Classical, settings tuned on the training photos | 51.9% | 56.5% | 5.0% | 36.6% | 34.1% |
+| YOLOv8-seg | 94.1% | 87.0% | 2.5% | 10.8% | 2.3% |
+
+On synthetic images with dark particles, which the network never saw in training, it is the other way round:
+the classical way finds nearly all of them and YOLO only about half to two thirds. Many validation photos show
+the same powders as the training photos, so expect less from YOLO on a new powder. Details:
+[Day 9 in the walkthrough](docs/WALKTHROUGH.md).
+
+![The two methods on three validation photos](docs/images/backends.png)
+
+### Splitting touching particles
+
 ![Particles before and after splitting](docs/images/splitting.png)
 
 ![Comparing three ways to find the particles](docs/images/preprocessing.png)
@@ -62,6 +81,7 @@ The neural network needs extra packages (PyTorch, over 1 GB). The trained weight
 ```bash
 pip install -r requirements-yolo.txt
 python -m scripts.train_yolo data/raw/powder-sem              # optional: train it again, about an hour
+python -m scripts.compare_backends data/raw/powder-sem        # the comparison above
 ```
 
 In your own code:
@@ -108,6 +128,8 @@ scripts/
   dataset_summary.py      # photos, particles and sizes in a dataset
   convert_coco.py         # a COCO Segmentation export into the YOLO layout
   train_yolo.py           # trains YOLOv8-seg on the SEM photos
+  tune_classical.py       # best classical settings for the SEM photos
+  compare_backends.py     # classical against YOLO on real photos
 data/
   powder-sem/        # the real dataset, as exported (CC BY 4.0, see ATTRIBUTION.md)
 models/              # the trained network (7 MB)

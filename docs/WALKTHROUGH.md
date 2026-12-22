@@ -1156,3 +1156,124 @@ python -m scripts.train_yolo data/raw/powder-sem      # optional: about an hour 
 5. **How do you test code around a neural network without the network?**
    Pass the model in from outside. A test passes a fake with known masks and checks our own code exactly. How
    good the network itself is, is a separate measurement on real photos (Day 9).
+
+## Day 9 — Classical against YOLO, on real photos
+
+### What was built
+
+Both backends measured the 25 validation photos, and the results were compared with the hand-drawn outlines.
+
+```bash
+python -m scripts.tune_classical data/raw/powder-sem      # best classical settings, on training photos
+python -m scripts.compare_backends data/raw/powder-sem    # the tables below, on validation photos
+```
+
+**1283 particles of at least 15 pixels, in 25 photos:**
+
+| Method | Found | Correct | F1 | Size error | Count error | D50 error | Time |
+|---|---|---|---|---|---|---|---|
+| Classical, default | 22.8% | 20.1% | 0.21 | 16.3% | 47.9% | 60.3% | 0.46 s |
+| Classical, tuned | 51.9% | 56.5% | 0.54 | 5.0% | 36.6% | 34.1% | 0.39 s |
+| YOLOv8-seg | 94.1% | 87.0% | 0.90 | 2.5% | 10.8% | 2.3% | 0.19 s |
+
+- **Found** (recall): the share of hand-drawn particles that were found, with more than half overlap (IoU).
+- **Correct** (precision): the share of found particles that match a hand-drawn one.
+- **F1**: both in one number. It is only high if both are.
+- **Size error**: diameter error of a typical matched particle.
+- **Count error**, **D50 error**: for a typical photo, how far off the number of particles and the median size
+  are. This is what somebody using the app would notice.
+- **Time**: per photo, on two processor cores without a graphics card.
+
+"Typical" is the median of the errors without their sign: half are smaller, half are larger.
+
+**All 1348 particles, including those under 15 pixels:**
+
+| Method | Found | Correct | F1 | Size error | Count error | D50 error |
+|---|---|---|---|---|---|---|
+| Classical, default | 21.7% | 5.2% | 0.08 | 16.3% | 395.4% | 91.5% |
+| Classical, tuned | 49.9% | 36.1% | 0.42 | 5.0% | 63.6% | 56.7% |
+| YOLOv8-seg | 90.2% | 82.9% | 0.86 | 2.5% | 12.0% | 3.0% |
+
+![The two methods on three validation photos](images/backends.png)
+
+### Why the classical way struggles here
+
+It assumes that a particle has *one* brightness and the background another. In an electron microscope that
+isn't true: edges shine, the side facing away from the detector is as dark as the background, and rough
+surfaces are full of small shadows. The threshold cuts the dark side off (the "crescents" in the picture)
+and turns rough particles into confetti. Splitting can't repair that, because the mask is already wrong.
+
+With default settings there is a second problem. The program decides for itself whether particles are dark or
+bright, assuming that background fills most of the photo. In crowded photos particles do, so it often
+measured the gaps. Telling it "particles are bright" was the largest single improvement.
+
+### And the other way round
+
+The same two methods on synthetic images (found / correct):
+
+| Scene | Classical, default | YOLOv8-seg |
+|---|---|---|
+| Dark particles, apart | 100.0% / 100.0% | 47.2% / 100.0% |
+| Dark particles, crowded | 99.8% / 100.0% | 68.4% / 100.0% |
+| Bright particles, crowded | 99.8% / 100.0% | 96.4% / 99.1% |
+
+The network only ever saw bright particles, and misses many dark ones. So the honest conclusion is not "YOLO
+is better" but:
+
+| Your photos | Use |
+|---|---|
+| Even, clear brightness difference (backlit crystals, optical microscope) | Classical: nearly perfect, no training, no PyTorch |
+| Rough or shaded particles in an electron microscope | YOLO |
+| Something else entirely | Try both and look at the overlay. For YOLO, outline some of your own photos and train on them |
+
+### Files
+
+| File | What it does |
+|---|---|
+| `scripts/compare_backends.py` | Runs all methods on `valid/`, prints the tables, saves the picture. |
+| `scripts/tune_classical.py` | Tries 18 classical settings on `train/` and ranks them by F1. |
+| `particle_analyzer/evaluation.py` | `compare_labels` can now leave out small and cut-off particles. Adds `f1`. |
+| `tests/test_evaluation.py`, `tests/test_compare_backends.py` | 14 new tests. |
+
+### Making the comparison fair
+
+**Both methods may learn from the training photos, neither from the validation photos.** YOLO learned from the 102
+training photos, so the classical way got its settings from the same 102: bright particles, no light
+correction, a 9 pixel median filter and a neck ratio of 0.7. Comparing a trained network with untuned
+defaults would have made YOLO look better than it deserves. The defaults are in the table too, because that is
+what a user gets without tuning.
+
+**Particles that don't count are ignored, not punished.** Cut-off and very small particles are left out of the
+score. The subtle case is a true particle of 15.2 pixels that is measured as 14.8. If each side were
+filtered on its own, it would be "missed". So matching comes first, and then **the true particle decides for
+both**: if it counts, its match counts too; if it doesn't, its match is left out as well.
+
+**The three photos in the picture are evenly spaced through the list**, not chosen for looking good.
+
+### How sure are we?
+
+- **Similar powders in both parts.** The validation photos are different photos, but many show the same powders
+  as the training photos. On a powder it has never seen, YOLO will probably do worse. Testing that needs
+  photos of another powder.
+- **The hand-drawn outlines aren't perfect.** Some small particles in the background were not outlined. If a
+  method finds one of those, it counts as a mistake here.
+- **25 photos are few.** Differences of a few percent would mean nothing. These differences are much larger.
+- YOLO's masks sometimes have a straight cut where the box ends, or a small stray piece inside a neighbour. Both
+  are visible in the top right picture.
+
+### Interview questions for Day 9
+1. **What are recall and precision here?**
+   Recall: which share of the real particles was found. Precision: which share of the found ones is real. Merging
+   two particles lowers recall, cutting one into pieces lowers precision.
+2. **When does a found particle count as correct?**
+   When its overlap with a hand-drawn one is more than half of their combined area (IoU > 0.5). Above half, it
+   can match only one, so nothing is counted twice.
+3. **Why did you tune the classical method before comparing?**
+   YOLO learned from the training photos. Giving the classical way the same chance makes the comparison fair.
+   Neither was adjusted on the validation photos.
+4. **Why does a simple threshold fail on SEM photos?**
+   A particle's shaded side is as dark as the background, and rough surfaces have dark spots. There is no single
+   brightness that separates particle from background.
+5. **YOLO has an F1 of 0.90. Would you always use it?**
+   No. On dark particles, which it never saw in training, it found only about half, where the classical way found
+   all of them. A trained model is only reliable on photos like the ones it learned from.
