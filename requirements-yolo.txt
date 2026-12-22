@@ -1,0 +1,3 @@
+# Only for the YOLO backend and for training it. Large: brings in PyTorch.
+-r requirements.txt
+ultralytics>=8.4

@@ -10,5 +10,6 @@ venv/
 data/raw/
 data/downloads/
 *.pt
+!models/*.pt
 runs/
 .DS_Store
