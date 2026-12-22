@@ -1,0 +1,52 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Development and testing
+scratch/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor-specific settings
+.vscode/
+.idea/
+
+# Private data
+Datasets/
+Downloads/
+processed/
+outputs/
+experiments/
+logs/
+weights/
+uploads/
+runs/
+
+# Model files
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+
+# Operating system files
+.DS_Store
+Thumbs.db
