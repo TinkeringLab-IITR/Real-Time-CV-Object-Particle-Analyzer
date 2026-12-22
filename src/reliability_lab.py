@@ -76,6 +76,40 @@ def create_case(name, particles, polarity="dark", noise=0, gradient=0):
     }
 
 
+def create_low_contrast_case(polarity):
+    height, width = 280, 400
+    gray = np.tile(
+        np.linspace(70, 210, width, dtype=np.float32), (height, 1)
+    )
+    particles = [
+        (55, 60, 10), (160, 60, 14), (280, 70, 12),
+        (100, 185, 16), (310, 195, 11)
+    ]
+    mask = np.zeros((height, width), dtype=np.uint8)
+    truth = []
+
+    for particle_id, (x, y, radius) in enumerate(particles, start=1):
+        cv2.circle(mask, (x, y), radius, 255, -1)
+        truth.append({
+            "id": particle_id,
+            "x": x,
+            "y": y,
+            "diameter": 2 * radius
+        })
+
+    gray[mask > 0] -= 45
+    gray = gray.astype(np.uint8)
+    if polarity == "light":
+        gray = 255 - gray
+
+    return {
+        "name": f"Low contrast on strong gradient ({polarity})",
+        "image": cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR),
+        "truth": truth,
+        "polarity": polarity
+    }
+
+
 def build_cases():
     clean = [
         (120, 130, 30, 30),
@@ -114,7 +148,9 @@ def build_cases():
             (15, 150, 55, 55),
             (330, 200, 60, 60),
             (570, 400, 75, 75)
-        ])
+        ]),
+        create_low_contrast_case("dark"),
+        create_low_contrast_case("light")
     ]
 
 
@@ -163,6 +199,9 @@ def evaluate_measurements(truth, measurements):
         "Matched": len(comparisons),
         "Missed": len(truth) - len(used_truth),
         "Unmatched detections": len(measurements) - len(used_measured),
+        "Precision (%)": 100 * len(comparisons) / len(measurements) if measurements else None,
+        "Recall (%)": 100 * len(comparisons) / len(truth) if truth else None,
+        "F1-score (%)": 200 * len(comparisons) / (len(truth) + len(measurements)) if truth or measurements else None,
         "Mean diameter error (%)": float(np.mean(errors)) if errors else None
     }
 
@@ -183,7 +222,10 @@ def render_sensitivity(image, settings):
             seed_ratio=threshold,
             polarity=settings["polarity"],
             repair_mask=settings.get("repair_mask", False),
-            enhance_contrast=settings.get("enhance_contrast", False)
+            enhance_contrast=settings.get("enhance_contrast", False),
+            threshold_method=settings.get("threshold_method", "otsu"),
+            adaptive_block_size=settings.get("adaptive_block_size", 51),
+            adaptive_offset=settings.get("adaptive_offset", 5)
         )
 
         measurements = measure_particles(
@@ -226,11 +268,20 @@ def render_reliability_lab(settings):
     st.header("Accuracy & Reliability Lab")
 
     st.caption(
-        "Eight reproducible synthetic test images with known geometry. "
+        "Ten reproducible synthetic test images with known geometry. "
         "Diameter errors use the nominal full particle dimensions, "
         "including particles partially hidden by overlap or clipping. "
         "Benchmark polarity follows each test case; diameter errors use pixels."
     )
+
+    threshold_method = settings.get("threshold_method", "otsu")
+    threshold_description = f"Selected threshold method: {threshold_method}"
+    if threshold_method == "adaptive":
+        threshold_description += (
+            f" | Window: {settings.get('adaptive_block_size', 51)} px"
+            f" | Contrast offset: {settings.get('adaptive_offset', 5)}"
+        )
+    st.caption(threshold_description)
 
     cases = build_cases()
     results = []
@@ -245,7 +296,10 @@ def render_reliability_lab(settings):
                 seed_ratio=settings["seed_ratio"],
                 polarity=case["polarity"],
                 repair_mask=settings.get("repair_mask", False),
-                enhance_contrast=settings.get("enhance_contrast", False)
+                enhance_contrast=settings.get("enhance_contrast", False),
+                threshold_method=settings.get("threshold_method", "otsu"),
+                adaptive_block_size=settings.get("adaptive_block_size", 51),
+                adaptive_offset=settings.get("adaptive_offset", 5)
             )
 
             measurements = measure_particles(
@@ -263,6 +317,7 @@ def render_reliability_lab(settings):
             results.append({
                 "Test case": case["name"],
                 "Algorithm": method,
+                "Threshold method": threshold_method,
                 **summary
             })
 
@@ -280,7 +335,8 @@ def render_reliability_lab(settings):
 
     st.caption(
         "Diameter errors are calculated for centroid-matched detections only. "
-        "Missed and unmatched particles are reported separately."
+        "Precision, recall and F1-score use the same one-to-one "
+        "centroid matching rule. Missed and unmatched particles are reported separately."
     )
 
     st.download_button(

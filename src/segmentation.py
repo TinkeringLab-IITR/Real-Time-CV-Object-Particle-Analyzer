@@ -24,7 +24,8 @@ def fill_holes(binary):
     return filled[1:-1, 1:-1]
 
 def preprocess_image(image, polarity="dark", repair_mask=False,
-                     enhance_contrast=False):
+                     enhance_contrast=False, threshold_method="otsu",
+                     adaptive_block_size=51, adaptive_offset=5):
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
@@ -39,9 +40,26 @@ def preprocess_image(image, polarity="dark", repair_mask=False,
         else cv2.THRESH_BINARY
     )
 
-    _, binary = cv2.threshold(
-        blurred, 0, 255, threshold_type + cv2.THRESH_OTSU
-    )
+    if threshold_method == "otsu":
+        _, binary = cv2.threshold(
+            blurred, 0, 255, threshold_type + cv2.THRESH_OTSU
+        )
+    elif threshold_method == "adaptive":
+        if adaptive_block_size < 3 or adaptive_block_size % 2 == 0:
+            raise ValueError("Adaptive window must be an odd integer of at least 3")
+        if not np.isfinite(adaptive_offset) or adaptive_offset <= 0:
+            raise ValueError("Adaptive contrast offset must be positive")
+
+        offset = adaptive_offset if polarity == "dark" else -adaptive_offset
+        binary = cv2.adaptiveThreshold(
+            blurred, 255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            threshold_type,
+            adaptive_block_size,
+            offset
+        )
+    else:
+        raise ValueError("Invalid threshold method")
 
     if repair_mask:
         closing_kernel = cv2.getStructuringElement(
@@ -129,9 +147,14 @@ def watershed_contours(binary, seed_ratio=0.75, min_area=50):
 
 def segment_particles(image, method="contours", min_area=50,
                       seed_ratio=0.75, polarity="dark",
-                      repair_mask=False, enhance_contrast=False):
+                      repair_mask=False, enhance_contrast=False,
+                      threshold_method="otsu", adaptive_block_size=51,
+                      adaptive_offset=5):
 
-    binary = preprocess_image(image, polarity, repair_mask, enhance_contrast)
+    binary = preprocess_image(
+        image, polarity, repair_mask, enhance_contrast,
+        threshold_method, adaptive_block_size, adaptive_offset
+    )
 
     if method == "contours":
         contours = external_contours(binary)

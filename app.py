@@ -29,7 +29,9 @@ ROOT = Path(__file__).resolve().parent
 
 def analyze(image, method, min_area, seed_ratio, polarity, scale,
             repair_mask=False, enhance_contrast=False,
-            shape_profile="rounded", show_ids=True):
+            shape_profile="rounded", show_ids=True,
+            threshold_method="otsu", adaptive_block_size=51,
+            adaptive_offset=5):
     start = time.perf_counter()
 
     contours, mask = segment_particles(
@@ -40,7 +42,10 @@ def analyze(image, method, min_area, seed_ratio, polarity, scale,
         seed_ratio=seed_ratio,
         polarity=polarity,
         repair_mask=repair_mask,
-        enhance_contrast=enhance_contrast
+        enhance_contrast=enhance_contrast,
+        threshold_method=threshold_method,
+        adaptive_block_size=adaptive_block_size,
+        adaptive_offset=adaptive_offset
     )
     measurements = measure_particles(
         contours, image.shape, scale, shape_profile
@@ -237,6 +242,49 @@ def compare_methods(image, settings):
     st.dataframe(comparison.round(3), hide_index=True, width="stretch")
 
 
+def compare_thresholds(image, method, settings):
+    st.subheader("Thresholding Comparison")
+
+    rows = []
+    left, right = st.columns(2)
+
+    for column, threshold in zip((left, right), ("otsu", "adaptive")):
+        result = analyze(
+            image, method,
+            **{**settings, "threshold_method": threshold}
+        )
+
+        label = "Otsu (global)" if threshold == "otsu" else "Adaptive Gaussian (local)"
+        with column:
+            st.image(result["mask"], caption=label, width="stretch")
+            st.image(
+                result["overlay"],
+                caption=f"{label} detection overlay",
+                channels="BGR",
+                width="stretch"
+            )
+
+        rows.append({
+            "Threshold method": label,
+            "Detected regions": len(result["measurements"]),
+            "D50": result["stats"].get("d50"),
+            "Flagged regions": sum(
+                p["quality_warning"] != "No warnings"
+                for p in result["measurements"]
+            ),
+            "Foreground (%)": 100 * cv2.countNonZero(result["mask"]) / result["mask"].size,
+            "Processing time (ms)": result["time_ms"]
+        })
+
+    unit = "µm" if settings["scale"] is not None else "px"
+    table = pd.DataFrame(rows).rename(columns={"D50": f"D50 ({unit})"})
+    st.dataframe(table.round(3), hide_index=True, width="stretch")
+    st.caption(
+        "Both methods use the same image region, segmentation algorithm "
+        "and other settings. Counts alone do not measure accuracy."
+    )
+
+
 def process_video(uploaded, method, settings, stride, max_samples):
     with tempfile.NamedTemporaryFile(
         delete=False,
@@ -372,6 +420,31 @@ polarity = st.sidebar.selectbox(
     ["dark", "light"]
 )
 
+threshold_method = st.sidebar.selectbox(
+    "Threshold method",
+    ["otsu", "adaptive"],
+    format_func=lambda value: {
+        "otsu": "Otsu (global)",
+        "adaptive": "Adaptive Gaussian (local)"
+    }[value],
+    help="Adaptive thresholding may help with uneven illumination, but can fragment noisy or overlapping particles."
+)
+
+with st.sidebar.expander(
+    "Adaptive threshold settings",
+    expanded=threshold_method == "adaptive"
+):
+    adaptive_block_size = st.slider(
+        "Local window size (px)",
+        15, 301, 51, 2,
+        help="Choose an odd window larger than the typical particle width."
+    )
+    adaptive_offset = st.slider(
+        "Minimum local contrast",
+        1, 40, 5,
+        help="Higher values suppress weak foreground regions and may miss faint particles."
+    )
+
 min_area = st.sidebar.number_input(
     "Minimum particle area (px²)",
     min_value=1,
@@ -449,7 +522,10 @@ settings = {
     "repair_mask": repair_mask,
     "enhance_contrast": enhance_contrast,
     "shape_profile": shape_profile,
-    "show_ids": show_ids
+    "show_ids": show_ids,
+    "threshold_method": threshold_method,
+    "adaptive_block_size": adaptive_block_size,
+    "adaptive_offset": adaptive_offset
 }
 
 if mode == "Image Analysis":
@@ -521,6 +597,9 @@ if mode == "Image Analysis":
 
         if st.checkbox("Compare Contours and Watershed"):
             compare_methods(image, settings)
+
+        if st.checkbox("Compare Otsu and Adaptive Thresholding"):
+            compare_thresholds(image, method, settings)
 
         with st.expander("View binary segmentation mask"):
             st.image(result["mask"], width="stretch")
