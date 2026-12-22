@@ -6,11 +6,6 @@ in labs working on crystallization, pharmaceuticals and materials science.
 
 > Built for Tinkering Lab IITR Winter Projects 2026. 🚧 Work in progress, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## AI use
-
-Most of the code, tests and documentation in this project was written by Claude (Anthropic's AI
-assistant) at my direction. I chose the project and am responsible for it.
-
 ## Working so far
 
 - **Test images with known answers:** synthetic microscope images with exact particle sizes, plus blur,
@@ -117,3 +112,7 @@ docs/
 (https://universe.roboflow.com/particleresearch/particlesegmentation-ifufn), licensed under
 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Outlines converted to label images; no other
 changes.
+
+## AI use
+
+Built with Claude, Anthropic's AI assistant, which contributed most of the code.
