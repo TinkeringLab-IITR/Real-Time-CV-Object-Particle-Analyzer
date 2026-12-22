@@ -8,7 +8,9 @@ import time
 import os
 from pathlib import Path
 
-from src.segmentation import segment_particles, draw_preview
+from src.segmentation import (
+    segment_particles, draw_preview, METHOD_NAMES, infer_particle_polarity
+)
 from src.measurements import measure_particles, calibration_from_reference
 from src.particle_stats import calculate_statistics, cumulative_distribution
 from src.visualization import create_overlay, size_colorbar
@@ -31,7 +33,9 @@ def analyze(image, method, min_area, seed_ratio, polarity, scale,
             repair_mask=False, enhance_contrast=False,
             shape_profile="rounded", show_ids=True,
             threshold_method="otsu", adaptive_block_size=51,
-            adaptive_offset=5):
+            adaptive_offset=5, blur_sigma=0.0, peak_prominence=3.0,
+            edge_sigma=2.5, edge_prominence=4.0, edge_quantile=0.9,
+            edge_support=0.7):
     start = time.perf_counter()
 
     contours, mask = segment_particles(
@@ -45,12 +49,18 @@ def analyze(image, method, min_area, seed_ratio, polarity, scale,
         enhance_contrast=enhance_contrast,
         threshold_method=threshold_method,
         adaptive_block_size=adaptive_block_size,
-        adaptive_offset=adaptive_offset
+        adaptive_offset=adaptive_offset,
+        blur_sigma=blur_sigma,
+        peak_prominence=peak_prominence,
+        edge_sigma=edge_sigma,
+        edge_prominence=edge_prominence,
+        edge_quantile=edge_quantile,
+        edge_support=edge_support
     )
     measurements = measure_particles(
         contours, image.shape, scale, shape_profile
     )
-    if method == "watershed":
+    if method in ("watershed", "peak_watershed"):
         flag_split_regions(contours, mask, measurements)
 
     stats = calculate_statistics(measurements, scale is not None)
@@ -202,44 +212,34 @@ def render_results(image, result, scale, export=True):
 def compare_methods(image, settings):
     st.subheader("Segmentation Comparison")
 
-    basic = analyze(image, "contours", **settings)
-    watershed = analyze(image, "watershed", **settings)
-
-    left, right = st.columns(2)
-
-    left.image(
-        draw_preview(image, basic["contours"], "Contours"),
-        channels="BGR",
-        width="stretch"
-    )
-
-    right.image(
-        draw_preview(image, watershed["contours"], "Watershed"),
-        channels="BGR",
-        width="stretch"
-    )
-
-    comparison = pd.DataFrame([
-        {
-            "Algorithm": "Contours",
-            "Particle count": len(basic["measurements"]),
-            "Mean diameter": basic["stats"].get("mean"),
-            "Processing time (ms)": basic["time_ms"]
-        },
-        {
-            "Algorithm": "Watershed",
-            "Particle count": len(watershed["measurements"]),
-            "Mean diameter": watershed["stats"].get("mean"),
-            "Processing time (ms)": watershed["time_ms"]
-        }
-    ])
+    rows = []
+    for pair in (("contours", "watershed"), ("peak_watershed", "edge_watershed")):
+        for column, algorithm in zip(st.columns(2), pair):
+            result = analyze(image, algorithm, **settings)
+            label = METHOD_NAMES[algorithm]
+            column.image(
+                draw_preview(image, result["contours"], label),
+                channels="BGR", width="stretch"
+            )
+            rows.append({
+                "Algorithm": label,
+                "Particle count": len(result["measurements"]),
+                "Mean diameter": result["stats"].get("mean"),
+                "Flagged regions": sum(
+                    p["quality_warning"] != "No warnings" for p in result["measurements"]
+                ),
+                "Processing time (ms)": result["time_ms"]
+            })
 
     unit = "µm" if settings["scale"] is not None else "px"
-    comparison = comparison.rename(
+    comparison = pd.DataFrame(rows).rename(
         columns={"Mean diameter": f"Mean diameter ({unit})"}
     )
-
     st.dataframe(comparison.round(3), hide_index=True, width="stretch")
+    st.caption(
+        "The same image and applicable settings are used. Edge-based Watershed "
+        "uses gradients instead of thresholding. Counts alone do not establish accuracy."
+    )
 
 
 def compare_thresholds(image, method, settings):
@@ -412,12 +412,18 @@ mode = st.sidebar.radio(
 
 method = st.sidebar.selectbox(
     "Segmentation algorithm",
-    ["watershed", "contours"]
+    ["watershed", "contours", "peak_watershed", "edge_watershed"],
+    format_func=METHOD_NAMES.get,
+    help="Use the four-method comparison to inspect different approaches. "
+         "No single method is reliable for every image."
 )
 
 polarity = st.sidebar.selectbox(
     "Particle polarity",
-    ["dark", "light"]
+    ["dark", "light", "auto"],
+    disabled=method == "edge_watershed",
+    help="Auto estimates polarity from the image border; use manual polarity "
+         "if the border is not representative of the background."
 )
 
 threshold_method = st.sidebar.selectbox(
@@ -427,21 +433,24 @@ threshold_method = st.sidebar.selectbox(
         "otsu": "Otsu (global)",
         "adaptive": "Adaptive Gaussian (local)"
     }[value],
+    disabled=method == "edge_watershed",
     help="Adaptive thresholding may help with uneven illumination, but can fragment noisy or overlapping particles."
 )
 
 with st.sidebar.expander(
     "Adaptive threshold settings",
-    expanded=threshold_method == "adaptive"
+    expanded=threshold_method == "adaptive" and method != "edge_watershed"
 ):
     adaptive_block_size = st.slider(
         "Local window size (px)",
         15, 301, 51, 2,
+        disabled=method == "edge_watershed",
         help="Choose an odd window larger than the typical particle width."
     )
     adaptive_offset = st.slider(
         "Minimum local contrast",
         1, 40, 5,
+        disabled=method == "edge_watershed",
         help="Higher values suppress weak foreground regions and may miss faint particles."
     )
 
@@ -455,13 +464,46 @@ min_area = st.sidebar.number_input(
 
 seed_ratio = st.sidebar.slider(
     "Watershed seed threshold",
-    0.40, 0.95, 0.75, 0.05
+    0.40, 0.95, 0.75, 0.05, disabled=method != "watershed"
 )
 repair_mask = st.sidebar.checkbox(
     "Repair hollow particle masks",
-    value=False,
+    value=method == "peak_watershed",
+    key=f"repair_{method}",
+    disabled=method == "edge_watershed",
     help="Fills enclosed holes and closes small boundary gaps in solid particles."
 )
+
+blur_sigma = st.sidebar.slider(
+    "Threshold smoothing (sigma, px)",
+    0.0, 8.0, 2.5 if method == "peak_watershed" else 0.0, 0.5,
+    key=f"blur_{method}",
+    disabled=method == "edge_watershed",
+    help="0 retains the original 5×5 blur. Higher values suppress texture "
+         "but can merge nearby particles or erase small ones."
+)
+
+with st.sidebar.expander("Local-peak Watershed settings", expanded=method == "peak_watershed"):
+    peak_prominence = st.slider(
+        "Local peak prominence (px)", 0.5, 12.0, 3.0, 0.5,
+        help="Higher values reduce splitting caused by weak distance peaks."
+    )
+
+with st.sidebar.expander("Edge-based Watershed settings", expanded=method == "edge_watershed"):
+    edge_sigma = st.slider("Edge smoothing (sigma, px)", 0.5, 8.0, 2.5, 0.5)
+    edge_prominence = st.slider("Edge seed prominence (px)", 0.5, 12.0, 4.0, 0.5)
+    edge_quantile = st.slider("Edge gradient quantile", 0.50, 0.98, 0.90, 0.01)
+    edge_support = st.slider(
+        "Minimum boundary support", 0.10, 1.0, 0.70, 0.05,
+        help="Minimum fraction of a candidate's visible boundary near an image edge. "
+             "Higher values reject more candidates, including weak true boundaries."
+    )
+
+if method == "edge_watershed":
+    st.sidebar.caption(
+        "This experimental mode ignores polarity, threshold method and mask repair. "
+        "Best suited to dense, clearly outlined particles; may mistake background for particles."
+    )
 
 enhance_contrast = st.sidebar.checkbox(
     "Enhance image contrast",
@@ -525,7 +567,13 @@ settings = {
     "show_ids": show_ids,
     "threshold_method": threshold_method,
     "adaptive_block_size": adaptive_block_size,
-    "adaptive_offset": adaptive_offset
+    "adaptive_offset": adaptive_offset,
+    "blur_sigma": blur_sigma,
+    "peak_prominence": peak_prominence,
+    "edge_sigma": edge_sigma,
+    "edge_prominence": edge_prominence,
+    "edge_quantile": edge_quantile,
+    "edge_support": edge_support
 }
 
 if mode == "Image Analysis":
@@ -587,7 +635,16 @@ if mode == "Image Analysis":
 
         result = analyze(image, method, **settings)
 
-        if cv2.countNonZero(result["mask"]) / result["mask"].size > 0.8:
+        if method != "edge_watershed" and polarity == "auto":
+            st.caption(f"Estimated polarity: {infer_particle_polarity(image)}. Verify the overlay.")
+
+        if method == "edge_watershed":
+            st.warning(
+                "Edge-based regions are candidates, not confirmed particles. "
+                "Check for false background regions and split or merged particles."
+            )
+
+        if method != "edge_watershed" and cv2.countNonZero(result["mask"]) / result["mask"].size > 0.8:
             st.warning(
                 "More than 80% of the analysis region is foreground. "
                 "Check particle polarity or the selected region."
@@ -595,13 +652,13 @@ if mode == "Image Analysis":
 
         render_results(image, result, scale)
 
-        if st.checkbox("Compare Contours and Watershed"):
+        if st.checkbox("Compare all four segmentation methods"):
             compare_methods(image, settings)
 
-        if st.checkbox("Compare Otsu and Adaptive Thresholding"):
+        if method != "edge_watershed" and st.checkbox("Compare Otsu and Adaptive Thresholding"):
             compare_thresholds(image, method, settings)
 
-        with st.expander("View binary segmentation mask"):
+        with st.expander("View accepted edge regions" if method == "edge_watershed" else "View binary segmentation mask"):
             st.image(result["mask"], width="stretch")
 
     elif source != "Upload image":
@@ -621,6 +678,10 @@ elif mode == "Video Analysis":
 
     stride = st.slider("Analyze every Nth frame", 1, 30, 5)
     max_samples = st.slider("Maximum sampled frames", 10, 200, 60)
+
+    if method == "edge_watershed":
+        st.warning("Edge-based analysis is experimental and can be slower; "
+                   "review the detected regions before using measurements.")
 
     st.caption(
         "Measurements are calculated independently for each sampled frame. "

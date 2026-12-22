@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from src.segmentation import segment_particles
+from src.segmentation import segment_particles, METHOD_NAMES
 from src.measurements import measure_particles
 from src.particle_stats import calculate_statistics
 from src.visualization import create_overlay
@@ -225,7 +225,8 @@ def render_sensitivity(image, settings):
             enhance_contrast=settings.get("enhance_contrast", False),
             threshold_method=settings.get("threshold_method", "otsu"),
             adaptive_block_size=settings.get("adaptive_block_size", 51),
-            adaptive_offset=settings.get("adaptive_offset", 5)
+            adaptive_offset=settings.get("adaptive_offset", 5),
+            blur_sigma=settings.get("blur_sigma", 0.0)
         )
 
         measurements = measure_particles(
@@ -288,7 +289,7 @@ def render_reliability_lab(settings):
     detailed = {}
 
     for case in cases:
-        for method in ["contours", "watershed"]:
+        for method in METHOD_NAMES:
             contours, binary = segment_particles(
                 case["image"],
                 method=method,
@@ -299,7 +300,13 @@ def render_reliability_lab(settings):
                 enhance_contrast=settings.get("enhance_contrast", False),
                 threshold_method=settings.get("threshold_method", "otsu"),
                 adaptive_block_size=settings.get("adaptive_block_size", 51),
-                adaptive_offset=settings.get("adaptive_offset", 5)
+                adaptive_offset=settings.get("adaptive_offset", 5),
+                blur_sigma=settings.get("blur_sigma", 0.0),
+                peak_prominence=settings.get("peak_prominence", 3.0),
+                edge_sigma=settings.get("edge_sigma", 2.5),
+                edge_prominence=settings.get("edge_prominence", 4.0),
+                edge_quantile=settings.get("edge_quantile", 0.9),
+                edge_support=settings.get("edge_support", 0.7)
             )
 
             measurements = measure_particles(
@@ -307,7 +314,7 @@ def render_reliability_lab(settings):
                 shape_profile=settings.get("shape_profile", "rounded")
             )
 
-            if method == "watershed":
+            if method in ("watershed", "peak_watershed"):
                 flag_split_regions(contours, binary, measurements)
 
             summary, comparisons = evaluate_measurements(
@@ -316,8 +323,8 @@ def render_reliability_lab(settings):
 
             results.append({
                 "Test case": case["name"],
-                "Algorithm": method,
-                "Threshold method": threshold_method,
+                "Algorithm": METHOD_NAMES[method],
+                "Threshold method": "Not applicable" if method == "edge_watershed" else threshold_method,
                 **summary
             })
 
@@ -356,7 +363,8 @@ def render_reliability_lab(settings):
 
     method = st.selectbox(
         "Benchmark algorithm",
-        ["watershed", "contours"]
+        ["watershed", "contours", "peak_watershed", "edge_watershed"],
+        format_func=METHOD_NAMES.get
     )
 
     selected = detailed[(name, method)]

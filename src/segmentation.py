@@ -3,6 +3,26 @@ import numpy as np
 from pathlib import Path
 
 
+METHOD_NAMES = {
+    "contours": "Contours",
+    "watershed": "Watershed",
+    "peak_watershed": "Local-peak Watershed",
+    "edge_watershed": "Edge-based Watershed"
+}
+
+
+def infer_particle_polarity(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    _, bright = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    bright = bright > 0
+    border = np.zeros(bright.shape, dtype=bool)
+    border[[0, -1], :] = True
+    border[:, [0, -1]] = True
+    fraction = float(np.mean(bright[border]))
+    return "light" if fraction < 0.5 or (fraction == 0.5 and np.mean(bright) <= 0.5) else "dark"
+
+
 def fill_holes(binary):
     padded = cv2.copyMakeBorder(
         binary, 1, 1, 1, 1,
@@ -25,7 +45,7 @@ def fill_holes(binary):
 
 def preprocess_image(image, polarity="dark", repair_mask=False,
                      enhance_contrast=False, threshold_method="otsu",
-                     adaptive_block_size=51, adaptive_offset=5):
+                     adaptive_block_size=51, adaptive_offset=5, blur_sigma=0.0):
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
@@ -33,7 +53,18 @@ def preprocess_image(image, polarity="dark", repair_mask=False,
         clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
         gray = clahe.apply(gray)
 
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    if not np.isfinite(blur_sigma) or blur_sigma < 0:
+        raise ValueError("Smoothing must be nonnegative")
+    if polarity == "auto":
+        polarity = infer_particle_polarity(image)
+    if polarity not in ("dark", "light"):
+        raise ValueError("Invalid particle polarity")
+    blurred = (
+        cv2.GaussianBlur(gray, (0, 0), blur_sigma)
+        if blur_sigma > 0 else cv2.GaussianBlur(gray, (5, 5), 0)
+    )
+    if np.ptp(blurred) == 0:
+        return np.zeros_like(blurred)
 
     threshold_type = (
         cv2.THRESH_BINARY_INV if polarity == "dark"
@@ -149,11 +180,23 @@ def segment_particles(image, method="contours", min_area=50,
                       seed_ratio=0.75, polarity="dark",
                       repair_mask=False, enhance_contrast=False,
                       threshold_method="otsu", adaptive_block_size=51,
-                      adaptive_offset=5):
+                      adaptive_offset=5, blur_sigma=0.0,
+                      peak_prominence=3.0, edge_sigma=2.5,
+                      edge_prominence=4.0, edge_quantile=0.9,
+                      edge_support=0.7):
+
+    if method == "edge_watershed":
+        from src.advanced_segmentation import edge_watershed
+
+        contours, mask = edge_watershed(
+            image, min_area, edge_sigma, edge_prominence,
+            edge_quantile, edge_support, enhance_contrast
+        )
+        return sorted(contours, key=cv2.contourArea), mask
 
     binary = preprocess_image(
         image, polarity, repair_mask, enhance_contrast,
-        threshold_method, adaptive_block_size, adaptive_offset
+        threshold_method, adaptive_block_size, adaptive_offset, blur_sigma
     )
 
     if method == "contours":
@@ -161,6 +204,11 @@ def segment_particles(image, method="contours", min_area=50,
 
     elif method == "watershed":
         contours = watershed_contours(binary, seed_ratio, min_area)
+
+    elif method == "peak_watershed":
+        from src.advanced_segmentation import peak_watershed
+
+        contours = peak_watershed(binary, min_area, peak_prominence)
 
     else:
         raise ValueError("Invalid segmentation method")
