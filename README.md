@@ -6,6 +6,11 @@ in labs working on crystallization, pharmaceuticals and materials science.
 
 > Built for Tinkering Lab IITR Winter Projects 2026. 🚧 Work in progress, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## AI use
+
+Most of the code, tests and documentation in this project was written by Claude (Anthropic's AI
+assistant) at my direction. I chose the project and am responsible for it.
+
 ## Working so far
 
 - **Test images with known answers:** synthetic microscope images with exact particle sizes, plus blur,
