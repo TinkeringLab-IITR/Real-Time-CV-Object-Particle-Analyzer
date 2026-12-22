@@ -34,3 +34,5 @@ urllib3==2.8.1
 uvicorn==0.58.0
 watchdog==7.1.1
 websockets==17.4
+
+-r requirements-advanced.txt
