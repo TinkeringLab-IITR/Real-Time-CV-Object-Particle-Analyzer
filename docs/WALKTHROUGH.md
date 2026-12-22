@@ -1039,3 +1039,120 @@ made again.
 5. **Is it allowed to put the dataset in a public repository?**
    Yes for CC BY 4.0, if we credit the creator, link the licence and say what we changed. That is in
    `ATTRIBUTION.md`, the README and `DATASET.md`. Without a licence it would not be allowed.
+
+## Day 8 — A second way to find particles: YOLOv8-seg
+
+### What was built
+
+A neural network that finds particles in SEM powder photos, behind **the same interface** as the classical
+way. Both are called a *backend*: photo in, label image out.
+
+```python
+from particle_analyzer.backends import ClassicalBackend
+from particle_analyzer.yolo import YoloBackend
+
+labels = ClassicalBackend().segment(image)     # threshold + watershed (Days 3 and 5)
+labels = YoloBackend.load().segment(image)     # neural network
+particles = measure_particles(labels)          # the same from here on
+```
+
+The network is YOLOv8n-seg, the smallest of its family (3.4 million weights). It was published trained on
+everyday photos (people, cars, cups), and has never seen a powder. We trained it further on our 102
+training photos. That is called **fine-tuning**: it already knows edges, curves and textures, and only has to
+learn which ones make a particle.
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/backends.py` | `Backend`, the interface, and `ClassicalBackend`. |
+| `particle_analyzer/yolo.py` | `YoloBackend`: runs the network and turns its masks into a label image. |
+| `scripts/train_yolo.py` | The fine-tuning. |
+| `models/powder-yolov8n-seg.pt` | The trained weights (7 MB), in git so that the app can use them. |
+| `requirements-yolo.txt` | Ultralytics and PyTorch, only for those who want this backend. |
+| `tests/test_backends.py` | 15 tests, most of them with a pretend network. |
+
+### How YOLOv8-seg finds particles
+
+1. **One look.** The photo is scaled to 640 pixels and goes through the network once. (YOLO = "You Only Look
+   Once". Older methods looked at thousands of small crops.)
+2. **Many proposals.** For thousands of places in the photo, the network predicts: is there a particle here,
+   how sure am I (the *confidence*), and which box is around it?
+3. **Masks from building blocks.** The network also draws 32 rough pictures of the whole photo, called
+   *prototypes*. For each proposal it predicts 32 numbers: how much of each prototype to add up. The sum, cut
+   off at the box, is the mask of that particle. That is much cheaper than drawing every mask on its own.
+4. **Removing doubles.** Several places propose the same particle. *Non-maximum suppression* keeps the most
+   confident one and drops the others whose boxes overlap it too much.
+
+### From masks to a label image
+
+`paint_masks` gives each mask a number. Two masks may overlap, but a pixel in a label image has one number,
+so the **more confident** particle gets it. The masks are painted from the least to the most confident, and
+later ones cover earlier ones.
+
+Three settings that matter:
+
+- `max_det=1000`. Ultralytics stops at 300 objects by default. One of our photos has 351 particles, and the
+  rest would be missing without any warning.
+- `retina_masks=True`. Masks in the size of the photo, not of the 640 pixel copy. We measure areas, so the
+  edge matters.
+- `confidence=0.25`. The usual value. It was not adjusted on the validation photos.
+
+### Why it was designed this way
+
+**An interface instead of `if method == "yolo"` everywhere.** `Backend` is a `Protocol`: any class with a `name`
+and a `segment` method fits, without inheriting from anything. The app (Day 10) shows a list of backends and
+the rest of the code never asks which one it is.
+
+**The network never judges itself.** Ultralytics normally checks the validation photos after each epoch and
+keeps the epoch that did best on them. But then those photos helped to choose the model, and a score on them
+is too good. So we switched that off (`val=False`), fixed the number of epochs beforehand and kept the last
+one.
+
+**Mirrored photos as extra training material.** 102 photos are few. Mirroring them left-right and upside-down is
+honest extra variety here, because a powder has no "up". (For street photos, upside-down cars would hurt.)
+
+**PyTorch is optional.** It is over 1 GB. It isn't in `requirements.txt`, and `yolo.py` imports it only when a
+model is loaded. Without it the classical way works as before, and `YoloBackend.load()` says what to
+install.
+
+**A pretend network in the tests.** `YoloBackend` receives its model from outside, so a test can hand it a small
+fake that returns known masks. The tests then check *our* code (numbering, overlaps, 16-bit photos, nothing
+found) in milliseconds. One more test runs the real network, where it is installed; on GitHub Actions it is
+skipped.
+
+**The weights are in git.** 7 MB, and without them neither the app nor the next build could run YOLO. Other
+`.pt` files are still ignored.
+
+### Try it
+
+```bash
+pip install -r requirements-yolo.txt
+python -m scripts.convert_coco data/powder-sem/train/_annotations.coco.json data/raw/powder-sem --valid 0.2
+python -m scripts.train_yolo data/raw/powder-sem      # optional: about an hour without a graphics card
+```
+
+### Known limits
+
+- Trained on one kind of picture: bright metal powders in an electron microscope. For dark crystals under an
+  optical microscope it would need its own training photos.
+- Photos are scaled to 640 pixels, so in a 1024 pixel photo a 15 pixel particle is only 9 pixels wide for the
+  network.
+- **Licence:** Ultralytics YOLOv8 and its published weights are under AGPL-3.0. Fine for an open project like
+  this one; a company using it in a closed product would need their paid licence.
+
+### Interview questions for Day 8
+1. **What is fine-tuning, and why not train from zero?**
+   Start from weights that already recognise edges and textures, and train further on your own photos. From
+   zero, 102 photos would be far too few.
+2. **How does YOLOv8-seg make a mask?**
+   It draws 32 prototype pictures once per photo, and predicts 32 weights for each particle. The weighted sum,
+   cut off at the particle's box, is its mask.
+3. **What does the confidence setting do?**
+   It is the lowest certainty at which a proposal counts. Lower finds more particles but also more false ones.
+4. **Why did you turn off validation during training?**
+   It would pick the best epoch using the validation photos, and those must judge the result later. A judge
+   shouldn't help to choose the winner.
+5. **How do you test code around a neural network without the network?**
+   Pass the model in from outside. A test passes a fake with known masks and checks our own code exactly. How
+   good the network itself is, is a separate measurement on real photos (Day 9).

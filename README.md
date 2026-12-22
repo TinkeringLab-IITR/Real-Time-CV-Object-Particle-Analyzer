@@ -25,6 +25,8 @@ in labs working on crystallization, pharmaceuticals and materials science.
   converts "COCO Segmentation" exports into it, so any method can be scored against a person's
   outlines. The project uses 127 SEM photos of metal powders with 7086 hand-drawn outlines (see the
   credit below). How to pick a dataset and what its licence asks for: [docs/DATASET.md](docs/DATASET.md)
+- **Two ways to find particles:** the classical one above, and a neural network (YOLOv8-seg) trained further
+  on those SEM photos. Both give the same kind of result, so everything after them stays the same
 
 ![Particles before and after splitting](docs/images/splitting.png)
 
@@ -32,9 +34,8 @@ in labs working on crystallization, pharmaceuticals and materials science.
 
 ## What it will do
 
-1. A second way to find particles, with a neural network (YOLOv8-seg), compared with this one
-2. Plot the size distribution live in an app (histogram + cumulative curve)
-3. Export a CSV and a short report
+1. Plot the size distribution live in an app (histogram + cumulative curve)
+2. Export a CSV and a short report
 
 ## Tech stack
 
@@ -54,6 +55,13 @@ python -m scripts.make_synthetic_dataset data/raw/synthetic   # a dataset in the
 python -m scripts.dataset_summary data/raw/synthetic          # what is in a dataset
 python -m scripts.convert_coco data/powder-sem/train/_annotations.coco.json data/raw/powder-sem --valid 0.2
 python -m scripts.dataset_summary data/raw/powder-sem         # the real SEM powder photos
+```
+
+The neural network needs extra packages (PyTorch, over 1 GB). The trained weights are in `models/`:
+
+```bash
+pip install -r requirements-yolo.txt
+python -m scripts.train_yolo data/raw/powder-sem              # optional: train it again, about an hour
 ```
 
 In your own code:
@@ -86,6 +94,8 @@ particle_analyzer/
   measurement.py     # size and shape of every particle
   calibration.py     # pixels to µm, with the uncertainty of the scale
   distribution.py    # D10 / D50 / D90, span, histogram, and their uncertainty
+  backends.py        # one interface for both ways to find particles
+  yolo.py            # the neural network behind that interface
   evaluation.py      # compares found particles with the true ones
   dataset.py         # reads and writes hand-labelled datasets (YOLOv8 segmentation format)
   coco.py            # converts "COCO Segmentation" exports into that format
@@ -97,8 +107,10 @@ scripts/
   make_synthetic_dataset.py  # synthetic photos as a dataset
   dataset_summary.py      # photos, particles and sizes in a dataset
   convert_coco.py         # a COCO Segmentation export into the YOLO layout
+  train_yolo.py           # trains YOLOv8-seg on the SEM photos
 data/
   powder-sem/        # the real dataset, as exported (CC BY 4.0, see ATTRIBUTION.md)
+models/              # the trained network (7 MB)
 tests/               # pytest suite
 docs/
   ROADMAP.md         # day-by-day build plan
@@ -112,6 +124,11 @@ docs/
 (https://universe.roboflow.com/particleresearch/particlesegmentation-ifufn), licensed under
 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Outlines converted to label images; no other
 changes.
+
+## Software credit
+
+The network is [Ultralytics YOLOv8n-seg](https://github.com/ultralytics/ultralytics) (AGPL-3.0), trained further
+on the dataset above. The weights in `models/` are derived from theirs, so AGPL-3.0 applies to them too.
 
 ## AI use
 
