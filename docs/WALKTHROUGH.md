@@ -1168,6 +1168,8 @@ python -m scripts.tune_classical data/raw/powder-sem      # best classical setti
 python -m scripts.compare_backends data/raw/powder-sem    # the tables below, on validation photos
 ```
 
+*(These are the results of Day 9. A repair on Day 10 changed the YOLO numbers a little; see there.)*
+
 **1283 particles of at least 15 pixels, in 25 photos:**
 
 | Method | Found | Correct | F1 | Size error | Count error | D50 error | Time |
@@ -1277,3 +1279,123 @@ both**: if it counts, its match counts too; if it doesn't, its match is left out
 5. **YOLO has an F1 of 0.90. Would you always use it?**
    No. On dark particles, which it never saw in training, it found only about half, where the classical way found
    all of them. A trained model is only reliable on photos like the ones it learned from.
+
+## Day 10 — The app: upload a photo, see the outlines
+
+### What was built
+
+```bash
+streamlit run app.py
+```
+
+A web page. On the left you choose a photo (two examples, or your own) and how to find the particles. On the
+right you see how many were measured and the photo with an outline around each one: **blue** if it was
+measured, **orange** if it was left out.
+
+### Files
+
+| File | What it does |
+|---|---|
+| `app.py` | The page. It only asks for settings and shows results; all the work is done in `particle_analyzer/`. |
+| `particle_analyzer/images.py` | `read_photo`: from the bytes of an uploaded file to a grey photo, or a readable error. |
+| `particle_analyzer/analysis.py` | `analyze`: decides which particles count, measures them, and counts the others. |
+| `particle_analyzer/overlay.py` | Draws the outlines. |
+| `particle_analyzer/backends.py` | `CLASSICAL_PRESETS`: the settings behind the "Kind of photo" menu. |
+| `particle_analyzer/yolo.py` | `close_edge_gap`: a repair for a mistake the app made visible (below). |
+| `samples/` | One of the validation photos, with its credit. |
+
+### How Streamlit works
+
+Streamlit has no separate web page and server code. **Every time you change anything, it runs `app.py` again
+from top to bottom.** `st.sidebar.slider(...)` draws the slider *and* returns its current value, so the code
+reads like an ordinary script.
+
+Finding particles again on every click would be slow. So the slow functions have a cache:
+
+| Decorator | For | Used on |
+|---|---|---|
+| `@st.cache_data` | Results. The same inputs give the saved answer, and each visitor gets a copy. | the label images |
+| `@st.cache_resource` | Things that exist once and are shared, without copying. | the loaded neural network |
+
+Changing the smallest size, for example, measures again but doesn't find the particles again.
+
+### How the outlines are drawn
+
+For each pixel, look at the small square around it. If the largest and the smallest label number in that square
+are the same, the pixel is deep inside one particle or in the background. If not, a border runs through the
+square. `cv2.dilate` gives the largest number and `cv2.erode` the smallest, for the whole photo at once.
+
+Only pixels *inside* a particle are painted. So two particles that touch get one line each, and you can see
+whether they were separated.
+
+The colours come from a small table with one row per particle number: `colors[labels[line]]` looks up all of them
+in one step, without a loop.
+
+### A mistake that only the picture showed
+
+On the SEM example, a large particle at the left edge had a blue outline, although the photo clearly cuts it off.
+The network's mask stopped a pixel before the edge, so our check "does it touch the edge?" said no. Such a
+particle was measured as if it were whole, and came out too small.
+
+How often does that happen? Counted on the 102 **training** photos (not the validation photos, which must stay
+unseen), comparing with the hand-drawn outlines:
+
+| Gap between mask and edge | Really cut off | Really whole |
+|---|---|---|
+| 1 pixel | 263 | 45 |
+| 2 pixels | 34 | 22 |
+| 3 pixels | 15 | 12 |
+| 4 pixels | 5 | 20 |
+
+So `close_edge_gap` extends masks that end within 2 pixels of the edge up to the edge. The Day 9 comparison on the
+25 validation photos, run again:
+
+| YOLOv8-seg, particles of at least 15 pixels | Found | Correct | Count error | D50 error |
+|---|---|---|---|---|
+| Day 9 | 94.1% | 87.0% | 10.8% | 2.3% |
+| With the repair | 94.1% | 87.3% | 6.1% | 2.8% |
+
+The number of particles is clearly better. The D50 error is a little worse, half a percentage point on 25 photos,
+which is too small a difference to mean much. We keep the repair because its reason is sound, and we show both
+numbers. The README has the new ones.
+
+### Why it was designed this way
+
+**`app.py` contains no calculations.** Everything worth testing is in plain functions. The same functions will be
+used for video on Day 13.
+
+**What is left out is shown, not hidden.** If half of the particles are cut off, you should know that before you
+trust a result. The three numbers at the top always add up to everything that was found.
+
+**The app works without PyTorch.** If the YOLO packages are missing, choosing YOLO shows how to install them, and
+the classical method keeps working.
+
+### How the tests build confidence
+
+- `test_images.py` (9), `test_overlay.py` (6): file types, 16-bit photos, broken files; which particle gets
+  which colour, touching particles, line thickness.
+- `test_app.py` (9): **the real app**, run by Streamlit's `AppTest` without a browser. It uploads files, moves
+  settings and reads the numbers. One test uses the real network, and is skipped where it isn't installed.
+- `test_backends.py` (4 new): the gap at each of the four edges.
+- The page was also opened in a real browser with both methods. That is how the mistake above was found.
+
+### Known limits
+
+- Very large photos are slow. That is planned for Day 15.
+- A whole particle that really ends 1 or 2 pixels before the edge is now left out too.
+
+### Interview questions for Day 10
+1. **What happens when a user moves a slider?**
+   Streamlit runs the whole script again. The slider call returns the new value. Cached functions whose inputs
+   didn't change return their saved results.
+2. **What is the difference between `cache_data` and `cache_resource`?**
+   `cache_data` saves results and gives everyone a copy. `cache_resource` keeps one shared object, such as a
+   loaded network, which is too large to copy.
+3. **Why are cut-off particles left out, and how did YOLO break that?**
+   We can't see their full size, so they would make the result too small. YOLO's masks often stopped a pixel
+   before the edge, so those particles looked whole.
+4. **Why did you count the gaps on the training photos?**
+   The limit of 2 pixels is a setting, and settings must not be chosen on the photos that judge the result.
+5. **How do you find the outline of a particle in a label image?**
+   A pixel is on the outline if its neighbourhood contains another number. Compare the largest and smallest
+   number around each pixel, which dilation and erosion give for the whole photo at once.

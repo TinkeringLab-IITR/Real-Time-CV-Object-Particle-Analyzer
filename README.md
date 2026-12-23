@@ -25,6 +25,8 @@ in labs working on crystallization, pharmaceuticals and materials science.
   converts "COCO Segmentation" exports into it, so any method can be scored against a person's
   outlines. The project uses 127 SEM photos of metal powders with 7086 hand-drawn outlines (see the
   credit below). How to pick a dataset and what its licence asks for: [docs/DATASET.md](docs/DATASET.md)
+- **App:** upload a photo, choose the method, and check every outline by eye. Particles that are left out (cut off
+  by the edge, or too small) are shown and counted
 - **Two ways to find particles:** the classical one above, and a neural network (YOLOv8-seg) trained further
   on those SEM photos. Both give the same kind of result, so everything after them stays the same
 
@@ -36,12 +38,12 @@ On 25 real SEM photos that neither method had seen, against outlines drawn by ha
 | Method | Found | Correct | Size error | Count error | D50 error |
 |---|---|---|---|---|---|
 | Classical, settings tuned on the training photos | 51.9% | 56.5% | 5.0% | 36.6% | 34.1% |
-| YOLOv8-seg | 94.1% | 87.0% | 2.5% | 10.8% | 2.3% |
+| YOLOv8-seg | 94.1% | 87.3% | 2.5% | 6.1% | 2.8% |
 
 On synthetic images with dark particles, which the network never saw in training, it is the other way round:
 the classical way finds nearly all of them and YOLO only about half to two thirds. Many validation photos show
 the same powders as the training photos, so expect less from YOLO on a new powder. Details:
-[Day 9 in the walkthrough](docs/WALKTHROUGH.md).
+[Day 9 and Day 10 in the walkthrough](docs/WALKTHROUGH.md).
 
 ![The two methods on three validation photos](docs/images/backends.png)
 
@@ -65,6 +67,7 @@ Python · OpenCV · scikit-image · Ultralytics YOLOv8 · NumPy / pandas · Plot
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
+streamlit run app.py                                # the app, opens in the browser
 pytest -q
 python -m scripts.compare_thresholds                # makes the picture and accuracy table
 python -m scripts.compare_formulas                  # why area and shape are measured the way they are
@@ -107,7 +110,11 @@ print(summary.d10, summary.d50, summary.d90, summary.span)                  # in
 ## Project structure
 
 ```
+app.py               # the Streamlit page
 particle_analyzer/
+  images.py          # opens an uploaded photo
+  analysis.py        # which particles count, and their measurements
+  overlay.py         # outlines drawn over the photo
   synthetic.py       # draws test images with known particle sizes
   preprocessing.py   # image to black-and-white particle mask
   segmentation.py    # mask to separate, numbered particles (watershed)
@@ -132,6 +139,7 @@ scripts/
   compare_backends.py     # classical against YOLO on real photos
 data/
   powder-sem/        # the real dataset, as exported (CC BY 4.0, see ATTRIBUTION.md)
+samples/             # example photo for the app
 models/              # the trained network (7 MB)
 tests/               # pytest suite
 docs/

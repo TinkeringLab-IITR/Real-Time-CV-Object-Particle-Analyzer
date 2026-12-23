@@ -43,7 +43,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 7 (21 Dec):** Pick an open microscopy/particle dataset (Roboflow Universe); data loader + licence notes (dataset: particleSegmentation, SEM metal powders, CC BY 4.0, 127 photos, 7086 outlines; see docs/DATASET.md)
 - [x] **Day 8 (22 Dec):** YOLOv8-seg inference backend behind the same interface as the classical backend
 - [x] **Day 9 (22 Dec):** Compare classical vs YOLO on the dataset (count error, size error); results table
-- [ ] **Day 10 (23 Dec):** Streamlit app: upload image, choose backend, segmented overlay
+- [x] **Day 10 (23 Dec):** Streamlit app: upload image, choose backend, segmented overlay
 - [ ] **Day 11 (23 Dec):** Streamlit: calibration input, live PSD histogram + cumulative curve, stats panel
 - [ ] **Day 12 (24 Dec):** CSV export + one-page PDF/HTML report
 
