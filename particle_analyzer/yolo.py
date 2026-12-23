@@ -24,6 +24,11 @@ IMAGE_SIZE = 640
 MAX_PARTICLES = 1000  # Ultralytics stops at 300 by default, and crowded photos have more
 
 
+# The network's masks often stop this close to the edge of the photo, although the particle goes on.
+# Found by looking at the training photos (docs/WALKTHROUGH.md, Day 10).
+EDGE_GAP = 2
+
+
 class YoloUnavailable(RuntimeError):
     """Ultralytics isn't installed or the weights are missing. The message says what to do."""
 
@@ -71,7 +76,7 @@ class YoloBackend:
         if result.masks is None:  # nothing found
             return np.zeros(photo.shape[:2], dtype=np.int32)
         masks = result.masks.data.cpu().numpy() > 0.5
-        return paint_masks(masks, result.boxes.conf.cpu().numpy())
+        return close_edge_gap(paint_masks(masks, result.boxes.conf.cpu().numpy()))
 
 
 def paint_masks(masks: np.ndarray, confidences: np.ndarray) -> np.ndarray:
@@ -83,4 +88,17 @@ def paint_masks(masks: np.ndarray, confidences: np.ndarray) -> np.ndarray:
     labels = np.zeros(masks.shape[1:], dtype=np.int32)
     for number, index in enumerate(np.argsort(confidences), start=1):
         labels[masks[index]] = number
+    return labels
+
+
+def close_edge_gap(labels: np.ndarray, gap: int = EDGE_GAP) -> np.ndarray:
+    """Extend particles that stop within `gap` pixels of the photo's edge up to the edge itself.
+
+    Without this, a particle that is cut off by the edge looks whole, and is measured too small.
+    """
+    labels = labels.copy()
+    # Each view shows the same array with another side on top, so one rule does all four sides.
+    for side in (labels, labels[::-1], labels.T, labels.T[::-1]):
+        border = side[:gap]
+        border[:] = np.where(border == 0, side[gap], border)  # the first row inside, repeated
     return labels

@@ -18,6 +18,7 @@ from particle_analyzer.yolo import (
     MAX_PARTICLES,
     YoloBackend,
     YoloUnavailable,
+    close_edge_gap,
     paint_masks,
 )
 
@@ -98,6 +99,18 @@ def test_where_masks_overlap_the_more_confident_one_wins(confidences):
     winner = 1 if confidences[0] > confidences[1] else 3  # a column that only the winner covers
     assert labels[0, 2] == labels[0, winner]
     assert len(np.unique(labels)) == 3  # background and both particles
+
+
+@pytest.mark.parametrize("turns", range(4), ids=["top", "right", "bottom", "left"])
+def test_particles_that_stop_just_before_the_edge_reach_it(turns):
+    labels = np.zeros((20, 20), dtype=np.int32)
+    labels[2:8, 3:8] = 1  # two empty rows above it: really cut off
+    labels[3:8, 12:17] = 2  # three empty rows: a whole particle near the edge
+    closed = np.rot90(close_edge_gap(np.rot90(labels, turns)), -turns)
+    assert np.all(closed[:8, 3:8] == 1)
+    assert np.array_equal(closed == 2, labels == 2)
+    assert np.count_nonzero(closed) == 8 * 5 + 5 * 5  # nothing else was painted
+    assert labels[0, 3] == 0  # the original is left alone
 
 
 def test_the_network_always_gets_an_8_bit_photo_with_three_channels():
