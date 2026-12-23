@@ -15,11 +15,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from particle_analyzer.backends import Backend, ClassicalBackend
+from particle_analyzer.backends import CLASSICAL_PRESETS, Backend, ClassicalBackend
 from particle_analyzer.dataset import LabelledImage, load_dataset
 from particle_analyzer.evaluation import Score, compare_labels
 from particle_analyzer.measurement import measure_particles
-from particle_analyzer.preprocessing import PreprocessSettings, to_grayscale
+from particle_analyzer.preprocessing import to_grayscale
 from particle_analyzer.synthetic import SyntheticSettings, make_image
 from particle_analyzer.yolo import DEFAULT_WEIGHTS, YoloBackend
 
@@ -28,9 +28,7 @@ PICTURE = Path("docs/images/backends.png")
 PICTURE_PHOTOS = 3
 
 # Chosen by scripts/tune_classical.py on the training photos.
-TUNED = ClassicalBackend(
-    PreprocessSettings(dark_particles=False, flatten=False, denoise_size=9), neck_ratio=0.7
-)
+TUNED = CLASSICAL_PRESETS["Powder in an electron microscope (SEM)"]
 
 CROWDED = {"particle_count": 90, "min_gap": -6}
 SYNTHETIC = {

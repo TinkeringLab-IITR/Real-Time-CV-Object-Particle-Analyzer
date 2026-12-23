@@ -30,11 +30,20 @@ class ClassicalBackend:
 
     name = "Classical"
 
-    def __init__(
-        self, settings: PreprocessSettings | None = None, neck_ratio: float = NECK_RATIO
-    ):
+    def __init__(self, settings: PreprocessSettings | None = None, neck_ratio: float = NECK_RATIO):
         self.settings = settings or PreprocessSettings()
         self.neck_ratio = neck_ratio
 
     def segment(self, image: np.ndarray) -> np.ndarray:
         return split_touching(make_mask(image, self.settings), self.neck_ratio)
+
+
+# What the app offers. The last one was chosen by scripts/tune_classical.py on 102 SEM photos.
+CLASSICAL_PRESETS = {
+    "Find out automatically": ClassicalBackend(),
+    "Dark particles, bright background": ClassicalBackend(PreprocessSettings(dark_particles=True)),
+    "Bright particles, dark background": ClassicalBackend(PreprocessSettings(dark_particles=False)),
+    "Powder in an electron microscope (SEM)": ClassicalBackend(
+        PreprocessSettings(dark_particles=False, flatten=False, denoise_size=9), neck_ratio=0.7
+    ),
+}

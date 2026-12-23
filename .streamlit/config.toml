@@ -1,0 +1,5 @@
+[server]
+maxUploadSize = 50  # MB. A 20 megapixel photo without compression fits
+
+[browser]
+gatherUsageStats = false
