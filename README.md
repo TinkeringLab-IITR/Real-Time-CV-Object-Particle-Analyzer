@@ -26,9 +26,12 @@ in labs working on crystallization, pharmaceuticals and materials science.
   outlines. The project uses 127 SEM photos of metal powders with 7086 hand-drawn outlines (see the
   credit below). How to pick a dataset and what its licence asks for: [docs/DATASET.md](docs/DATASET.md)
 - **App:** upload a photo, choose the method, and check every outline by eye. Particles that are left out (cut off
-  by the edge, or too small) are shown and counted
+  by the edge, or too small) are shown and counted. Give it the scale, and it shows D10 / D50 / D90 with their
+  uncertainty, a histogram and the cumulative curve in µm, by number or by volume
 - **Two ways to find particles:** the classical one above, and a neural network (YOLOv8-seg) trained further
   on those SEM photos. Both give the same kind of result, so everything after them stays the same
+
+![The app](docs/images/app.png)
 
 ### Which one is better?
 
@@ -55,8 +58,8 @@ the same powders as the training photos, so expect less from YOLO on a new powde
 
 ## What it will do
 
-1. Plot the size distribution live in an app (histogram + cumulative curve)
-2. Export a CSV and a short report
+1. Export a CSV and a short report
+2. Measure video and webcam streams
 
 ## Tech stack
 
@@ -120,6 +123,7 @@ particle_analyzer/
   segmentation.py    # mask to separate, numbered particles (watershed)
   measurement.py     # size and shape of every particle
   calibration.py     # pixels to µm, with the uncertainty of the scale
+  charts.py          # histogram and cumulative curve
   distribution.py    # D10 / D50 / D90, span, histogram, and their uncertainty
   backends.py        # one interface for both ways to find particles
   yolo.py            # the neural network behind that interface

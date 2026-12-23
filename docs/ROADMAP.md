@@ -44,7 +44,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 8 (22 Dec):** YOLOv8-seg inference backend behind the same interface as the classical backend
 - [x] **Day 9 (22 Dec):** Compare classical vs YOLO on the dataset (count error, size error); results table
 - [x] **Day 10 (23 Dec):** Streamlit app: upload image, choose backend, segmented overlay
-- [ ] **Day 11 (23 Dec):** Streamlit: calibration input, live PSD histogram + cumulative curve, stats panel
+- [x] **Day 11 (23 Dec):** Streamlit: calibration input, live PSD histogram + cumulative curve, stats panel
 - [ ] **Day 12 (24 Dec):** CSV export + one-page PDF/HTML report
 
 ### Week 3 — Real-time + polish

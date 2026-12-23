@@ -1372,7 +1372,7 @@ the classical method keeps working.
 
 ### How the tests build confidence
 
-- `test_images.py` (9), `test_overlay.py` (6): file types, 16-bit photos, broken files; which particle gets
+- `test_images.py` (8), `test_overlay.py` (6): file types, 16-bit photos, broken files; which particle gets
   which colour, touching particles, line thickness.
 - `test_app.py` (9): **the real app**, run by Streamlit's `AppTest` without a browser. It uploads files, moves
   settings and reads the numbers. One test uses the real network, and is skipped where it isn't installed.
@@ -1399,3 +1399,92 @@ the classical method keeps working.
 5. **How do you find the outline of a particle in a label image?**
    A pixel is on the outline if its neighbourhood contains another number. Compare the largest and smallest
    number around each pixel, which dilation and erosion give for the whole photo at once.
+
+## Day 11 — Microns, the distribution charts and the statistics
+
+### What was built
+
+Below the photo, the app now shows the answer people came for:
+
+- **Scale:** type the µm per pixel, or use a scale bar in the photo. Without a scale, sizes stay in pixels.
+- **D10, D50, D90, mean and span**, by number or by volume, each D value with its uncertainty.
+- **Two charts:** the histogram, and below it the cumulative curve with D10, D50 and D90 marked on it.
+- A table with every particle, in the same unit.
+
+Everything updates at once when you change a setting.
+
+![The app](images/app.png)
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/charts.py` | `distribution_figure` draws both charts with Plotly. `size_text` writes sizes with three digits. |
+| `app.py` | `choose_calibration`, `show_scale_bar_finder`, `show_distribution`. |
+| `.streamlit/config.toml` | A light page, because the chart colours were chosen for one. |
+
+No new mathematics: `Calibration`, `summarize` and `percentile_uncertainty` are from Day 6.
+
+### Finding the scale bar
+
+Streamlit can't tell us where someone clicks in a picture. But a Plotly chart shows the position of the mouse and
+can zoom, so the photo is shown *as a chart*. Point at the left end of the bar, read x; point at the right end,
+read x. The app takes the difference and `Calibration.from_scale_bar` does the rest, including the uncertainty
+from reading each end one pixel wrong.
+
+### The charts
+
+**Two charts below each other, not one chart with two axes.** Many PSD plots put the percentages of the bars on the
+left and those of the curve on the right. Then it is easy to read a bar on the wrong scale. Here both charts
+share the size axis, so what belongs together is still in one vertical line.
+
+**The size axis is logarithmic**, because the bins grow by the same factor (Day 6). On this axis all bars are
+equally wide.
+
+**The curve is a staircase.** Each step is one particle. With few particles you can see the steps, which says
+honestly how little data there is.
+
+**The number of bins** is about the square root of the number of particles, between 5 and 25. Too many bins show
+noise; too few hide the shape.
+
+### Why it was designed this way
+
+**The scale boxes start empty.** A default such as 1.0 µm per pixel would give believable, wrong microns to anyone
+who forgets it. While something is missing, sizes stay in pixels and a note says so.
+
+**Three digits, two for the uncertainty.** "15.1 ± 0.58 µm" is honest. "15.1384 µm" would claim an accuracy that
+nobody has.
+
+**The text under the charts says what ± does not contain.** The bootstrap only knows the particles that were found.
+If the method missed the small ones, D10 is wrong by more than its ±. Only looking at the outlines shows that.
+
+**A warning below 30 particles.** Then D10 and D90 depend on about three particles each.
+
+### How the tests build confidence
+
+- `test_charts.py` (18): the bars add up to 100% and touch each other, the marked points are the same numbers as in
+  `summarize`, one single particle still gives a chart.
+- `test_app.py` (8 new): half the scale gives half the D50 and the same span; a bar read from right to left works;
+  a bar of zero length gives a message; volume gives a larger D50 than number.
+- In a real browser: the position of the mouse over the photo, and the text when pointing at a bar.
+
+### Known limits
+
+- The scale bar must be horizontal, as microscopes draw it.
+- The smallest size to measure is still given in pixels, because it depends on the photo and not on the powder.
+- Several photos of one sample can't be combined yet.
+
+### Interview questions for Day 11
+1. **What does D50 = 15.1 µm mean by number, and by volume?**
+   By number: half of the particles are smaller than that. By volume: half of the material is in particles smaller
+   than that. The volume value is larger, because large particles hold most of the material.
+2. **Which one do you compare with a laser diffraction instrument?**
+   The one by volume, because that is what such an instrument reports.
+3. **Why no second axis for the cumulative curve?**
+   Two scales in one plot are easily mixed up. Two plots with the same size axis show the same thing without that
+   risk.
+4. **The app says ± 0.58 µm. Is the true D50 surely within that?**
+   No. It is one standard deviation, so even in the best case only about two times out of three. And it doesn't
+   include particles that were missed or outlined wrongly.
+5. **Why doesn't the span change when you change the scale?**
+   It is (D90 − D10) / D50. The scale multiplies all three by the same factor, which cancels.
