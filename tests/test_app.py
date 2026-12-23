@@ -97,3 +97,67 @@ def test_yolo_measures_the_sem_example(app):
     widget(app.radio, "How to find the particles").set_value("YOLOv8-seg").run()
     assert not app.exception and not app.error
     assert int(metric(app, "Particles measured")) > 10
+
+
+# --- Scale and size distribution ----------------------------------------------------------------
+
+
+def number_in(text):
+    return float(text.split()[0].replace(",", ""))
+
+
+def choose_scale(at, choice, **boxes):
+    widget(at.radio, "Scale").set_value(choice).run()
+    for label, value in boxes.items():
+        widget(at.number_input, label).set_value(value)
+    return at.run()
+
+
+def test_without_a_scale_everything_is_in_pixels(app):
+    assert metric(app, "D50").endswith(" px")
+    assert "Diameter (px)" in app.dataframe[0].value.columns
+
+
+def test_known_scale_turns_pixels_into_microns(app):
+    in_pixels, span = number_in(metric(app, "D50")), metric(app, "Span")
+    choose_scale(app, "I know the µm per pixel", **{"µm per pixel": 0.5})
+    assert not app.exception
+    assert metric(app, "D50").endswith(" µm")
+    assert number_in(metric(app, "D50")) == pytest.approx(in_pixels / 2, rel=0.01)
+    assert metric(app, "Span") == span  # a ratio, so the scale doesn't matter
+    assert "Diameter (µm)" in app.dataframe[0].value.columns
+
+
+@pytest.mark.parametrize(("left", "right"), [(100, 300), (300, 100)])
+def test_scale_bar_gives_the_scale(app, left, right):
+    in_pixels = number_in(metric(app, "D50"))
+    boxes = {"Length of the bar (µm)": 100, "Left end, x": left, "Right end, x": right}
+    choose_scale(app, "There is a scale bar in the photo", **boxes)
+    assert not app.exception
+    assert number_in(metric(app, "D50")) == pytest.approx(in_pixels / 2, rel=0.01)
+
+
+def test_half_filled_scale_stays_in_pixels_and_says_so(app):
+    boxes = {"Length of the bar (µm)": 100, "Left end, x": 100}
+    choose_scale(app, "There is a scale bar in the photo", **boxes)
+    assert metric(app, "D50").endswith(" px")
+    assert "until the scale is filled in" in app.sidebar.info[0].value
+
+
+def test_impossible_scale_is_explained(app):
+    boxes = {"Length of the bar (µm)": 100, "Left end, x": 100, "Right end, x": 100}
+    choose_scale(app, "There is a scale bar in the photo", **boxes)
+    assert not app.exception
+    assert "positive length" in app.sidebar.error[0].value
+    assert metric(app, "D50").endswith(" px")
+
+
+def test_volume_gives_larger_sizes_than_number(app):
+    by_number = number_in(metric(app, "D50"))
+    widget(app.radio, "Weigh by").set_value("volume").run()
+    assert number_in(metric(app, "D50")) > by_number
+
+
+def test_few_particles_are_a_warning(app):
+    upload(app, make_image(SyntheticSettings(particle_count=12), seed=3).image)
+    assert "Only 12 particles" in app.warning[0].value

@@ -3,3 +3,7 @@ maxUploadSize = 50  # MB. A 20 megapixel photo without compression fits
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "light"  # the chart colours were chosen for a white page
+primaryColor = "#257de0"
