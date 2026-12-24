@@ -1568,3 +1568,130 @@ there. DejaVu Sans comes with matplotlib, so the page is now the same everywhere
 5. **Why does the button get a function and not the file?**
    The script runs again after every change on the page. The PDF would be drawn each time, although hardly anyone
    downloads it each time.
+
+## Day 13 — Video and live camera
+
+### What was built
+
+At the top left you now choose **Photo**, **Video** or **Live camera**. For a video or a camera, the app looks at a
+frame every half second, measures its particles, and adds them to the distribution while you watch. **Stop** ends it and
+keeps everything counted so far. At the end come the same charts, table and downloads as for a photo.
+
+![The live view](images/video.png)
+
+Why is this useful? One photo shows perhaps 50 particles, and D10 then rests on 5 of them. A video of the sample moving
+under the microscope shows hundreds.
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/video.py` | Reads frames (`video_frames`, `camera_frames`), recognises repeated views, adds up the particles. |
+| `particle_analyzer/charts.py` | New: `convergence_figure`, D50 against the number of particles so far. |
+| `ui/video_page.py` | The two new pages. |
+| `ui/photo_page.py`, `ui/inputs.py`, `ui/results.py` | The old `app.py`, split up, so that all pages share the left panel and the results. |
+| `scripts/compare_views.py` | How similar the same view and different views are. This is where `SAME_VIEW` comes from. |
+| `scripts/make_sample_video.py` | Makes the example video, and measures it against the truth. |
+
+### The main problem: not counting the same particle twice
+
+If the sample stands still for 10 seconds, 20 frames show the same 40 particles. Counting them all would give 800
+"particles". D50 would hardly change, but the ± would become far too small: it would promise an accuracy that isn't
+there.
+
+So each frame is compared with the last one that was counted (`view_similarity`):
+
+1. Make a small black-and-white picture of where the particles are. Light and noise no longer matter.
+2. Cut the new picture into four quarters.
+3. Slide each quarter over the old picture, and calculate the correlation at every position (`cv2.matchTemplate`).
+   1 means "exactly this pattern is here".
+4. If any quarter is found with 0.9 or more, old particles are still in view, and the frame is skipped.
+
+Why quarters? If the sample moved to the side by 40%, the whole pictures don't match any more, but one quarter of the new
+one is still completely inside the old one.
+
+Where does 0.9 come from? `python -m scripts.compare_views`:
+
+| Same sample, still visible | Lowest similarity | | Different samples, particles in view | Wrongly "the same" |
+|---|---|---|---|---|
+| 100% | 1.00 | | 2 | 18% |
+| 60% | 1.00 | | 5 | 8% |
+| 50% | 1.00 | | 10 | 0% |
+| 40% | 0.28 | | 30 | 0% |
+
+The two cases are far apart, as long as there are about 10 particles in view. With only a few, different places really do
+look alike. For that case there is a tick box to switch the skipping off.
+
+### Does it work?
+
+The example video is drawn, so the truth is known: 260 particles pass by, with a 3-second stop in between.
+
+| | Frames counted | Particles | D10 | D50 | D90 |
+|---|---|---|---|---|---|
+| Truth | | 260 | 18.3 | 28.4 | 44.7 |
+| Repeated views skipped | 9 | 377 | 18.2 | 28.2 | 45.2 |
+| Every frame counted | 26 | 1024 | 17.8 | 28.0 | 46.4 |
+
+The sizes are right. The count is not exact: 377 instead of 260, because a frame counts as new once *less than half* of the
+old view is left, and that rest is counted again. So the ± in a video is still somewhat too small. It is much better
+than 1024, and the page never calls this number "particles in the sample".
+
+### Reading frames
+
+- **Files:** go through every frame, but only decode the ones we want (`grab` is quick, `retrieve` is slow). Jumping
+  would be quicker still, but most videos store only what changed since the frame before, so jumps are inexact.
+- **Cameras:** read all the time and throw most frames away. A camera keeps a few frames waiting, so after a pause of
+  half a second we would get old ones.
+- Both are **generators**: functions that hand out one frame with `yield` and then wait. So only one frame is in
+  memory. The `finally` block switches the camera off, even if somebody stops in the middle.
+
+### Stop, without any code for stopping
+
+In Streamlit every click runs the script again from the top, and that ends the loop that is running. So the Stop button
+does nothing itself. The results survive because they are in `st.session_state`, which is kept between runs. Each frame
+is added there at once, and not only at the end.
+
+Sizes are stored in pixels. So you can fill in the scale afterwards, without measuring again.
+
+### Was the video long enough?
+
+The last chart shows D50 after each counted frame. While it still moves, the result depends on the next few particles. When
+it stays level, more frames would not change much.
+
+### How the tests build confidence
+
+- `test_video.py` (18): a small video in which each frame has its own brightness, so the test knows exactly which frames
+  were taken. A pretend camera with a pretend clock. Views that moved by 0 to 200%.
+- `test_app.py` (6 new): the example video, filling in the scale afterwards, Stop, a broken file, a camera, no camera.
+- In a real browser: Stop in the middle of a run kept the 122 particles counted until then.
+
+**Not tested yet: a real camera or microscope, and a real video of particles.** There was no camera where this was built,
+and the example is drawn. Neural-network frames weren't run in the video page either, only through the shared code.
+
+### Known limits
+
+- A live camera must be connected to the computer that runs the app. In the online version that is a server, so record a
+  video and upload it.
+- Repeated views are recognised if everything moves together, like a sample on a microscope stage. Particles that
+  swim past each other in a liquid change the pattern, and would be counted again.
+- Only the last counted view is remembered. If you go back to an earlier place, it is counted again.
+- Large particles touch the edge more often and are then left out, so they are a little under-represented. That is
+  true for photos as well.
+- A frame takes about a third of a second with the classical method. Speed is the topic of Day 15.
+
+### Interview questions for Day 13
+1. **Why not simply measure every frame of the video?**
+   The same particles would be counted again and again. The ± would shrink although nothing new was measured, because
+   it assumes that all particles are different ones.
+2. **How do you recognise that a frame shows the same particles?**
+   Slide each quarter of the new particle mask over the old one and take the highest correlation. At 0.9 or more, part
+   of the old view is still there.
+3. **How did you choose 0.9?**
+   From an experiment with drawn samples: the same view gave 1.00 and different views with 10 or more particles at most
+   0.84. The limit lies between them.
+4. **What is a generator, and why use one for video?**
+   A function that gives its results one by one with `yield`. A video as a list of frames would need gigabytes. A
+   camera never ends, so a list would never be finished.
+5. **What does it tell you when the D50 line becomes level?**
+   That new frames bring the same distribution as before, so there are enough particles for D50. It says nothing about
+   whether the particles are found correctly.

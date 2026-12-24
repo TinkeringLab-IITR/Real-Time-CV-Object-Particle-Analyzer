@@ -48,7 +48,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 12 (24 Dec):** CSV export + one-page PDF/HTML report. Decision: a one-page PDF (easy to email or print), with the outlined photo, the size chart, the D10/D50/D90 table with uncertainty, and the settings used. No HTML version
 
 ### Week 3 — Real-time + polish
-- [ ] **Day 13 (24 Dec):** Video / webcam stream mode (frame sampling, running PSD)
+- [x] **Day 13 (24 Dec):** Video / webcam stream mode (frame sampling, running PSD)
 - [ ] **Day 14 (25 Dec):** Test on 5–10 diverse images (noisy, overlapping, low contrast); document limitations
 - [ ] **Day 15 (25 Dec):** Performance pass (image downscaling, caching), error handling
 - [ ] **Day 16 (26 Dec):** Deploy to Streamlit Community Cloud

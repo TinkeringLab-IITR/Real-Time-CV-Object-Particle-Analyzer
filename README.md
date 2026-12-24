@@ -30,10 +30,15 @@ in labs working on crystallization, pharmaceuticals and materials science.
   uncertainty, a histogram and the cumulative curve in µm, by number or by volume
 - **Downloads:** every particle as a CSV table, and a one-page PDF report with the outlined photo, the charts, the
   D values with their uncertainty, and the settings that were used
+- **Video and live camera:** looks at a frame now and then, and the distribution grows while you watch. Frames that
+  still show the same particles are skipped, so that a sample standing still isn't counted again and again. Tested
+  with a drawn video, not yet with a real microscope
 - **Two ways to find particles:** the classical one above, and a neural network (YOLOv8-seg) trained further
   on those SEM photos. Both give the same kind of result, so everything after them stays the same
 
 ![The app](docs/images/app.png)
+
+![Measuring a video](docs/images/video.png)
 
 <img src="docs/images/report.png" alt="The PDF report" width="420">
 
@@ -59,10 +64,6 @@ the same powders as the training photos, so expect less from YOLO on a new powde
 ![Particles before and after splitting](docs/images/splitting.png)
 
 ![Comparing three ways to find the particles](docs/images/preprocessing.png)
-
-## What it will do
-
-Measure video and webcam streams.
 
 ## Tech stack
 
@@ -116,7 +117,8 @@ print(summary.d10, summary.d50, summary.d90, summary.span)                  # in
 ## Project structure
 
 ```
-app.py               # the Streamlit page
+app.py               # the Streamlit app: choose photo, video or camera
+ui/                  # its pages, the panel on the left, and the results
 particle_analyzer/
   images.py          # opens an uploaded photo
   analysis.py        # which particles count, and their measurements
@@ -132,6 +134,7 @@ particle_analyzer/
   distribution.py    # D10 / D50 / D90, span, histogram, and their uncertainty
   backends.py        # one interface for both ways to find particles
   yolo.py            # the neural network behind that interface
+  video.py           # frames from a video or camera, without counting particles twice
   evaluation.py      # compares found particles with the true ones
   dataset.py         # reads and writes hand-labelled datasets (YOLOv8 segmentation format)
   coco.py            # converts "COCO Segmentation" exports into that format
@@ -145,10 +148,12 @@ scripts/
   convert_coco.py         # a COCO Segmentation export into the YOLO layout
   train_yolo.py           # trains YOLOv8-seg on the SEM photos
   tune_classical.py       # best classical settings for the SEM photos
+  make_sample_video.py    # the example video, and its result against the truth
+  compare_views.py        # how to recognise that two frames show the same particles
   compare_backends.py     # classical against YOLO on real photos
 data/
   powder-sem/        # the real dataset, as exported (CC BY 4.0, see ATTRIBUTION.md)
-samples/             # example photo for the app
+samples/             # example photo and video for the app
 models/              # the trained network (7 MB)
 tests/               # pytest suite
 docs/
