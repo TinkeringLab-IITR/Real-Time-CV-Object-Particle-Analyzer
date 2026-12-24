@@ -45,7 +45,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 9 (22 Dec):** Compare classical vs YOLO on the dataset (count error, size error); results table
 - [x] **Day 10 (23 Dec):** Streamlit app: upload image, choose backend, segmented overlay
 - [x] **Day 11 (23 Dec):** Streamlit: calibration input, live PSD histogram + cumulative curve, stats panel
-- [ ] **Day 12 (24 Dec):** CSV export + one-page PDF/HTML report
+- [ ] **Day 12 (24 Dec):** CSV export + one-page PDF/HTML report. Decision: a one-page PDF (easy to email or print), with the outlined photo, the size chart, the D10/D50/D90 table with uncertainty, and the settings used. No HTML version
 
 ### Week 3 — Real-time + polish
 - [ ] **Day 13 (24 Dec):** Video / webcam stream mode (frame sampling, running PSD)
