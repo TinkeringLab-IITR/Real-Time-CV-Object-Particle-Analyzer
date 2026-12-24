@@ -161,3 +161,16 @@ def test_volume_gives_larger_sizes_than_number(app):
 def test_few_particles_are_a_warning(app):
     upload(app, make_image(SyntheticSettings(particle_count=12), seed=3).image)
     assert "Only 12 particles" in app.warning[0].value
+
+
+# --- Downloads ----------------------------------------------------------------------------------
+
+
+def test_offers_the_table_and_the_report(app):
+    labels = [button.label for button in app.get("download_button")]
+    assert labels == ["Download every particle (CSV)", "Download the report (PDF)"]
+
+
+def test_no_downloads_without_particles(app):
+    upload(app, np.full((200, 200), 180, dtype=np.uint8))
+    assert not app.get("download_button")

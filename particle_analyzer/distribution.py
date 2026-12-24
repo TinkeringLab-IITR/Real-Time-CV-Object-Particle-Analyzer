@@ -22,6 +22,8 @@ import numpy as np
 
 Weighting = Literal["number", "volume"]
 
+FEW_PARTICLES = 30  # with fewer, D10 and D90 rest on two or three particles
+
 
 def particle_weights(diameters: np.ndarray, weighting: Weighting = "number") -> np.ndarray:
     """How much each particle counts."""

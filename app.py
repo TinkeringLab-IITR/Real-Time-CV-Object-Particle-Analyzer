@@ -7,11 +7,11 @@ the page. The slow steps are therefore cached: with the same photo and the same 
 saved answer is used.
 """
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import cv2
 import numpy as np
-import pandas as pd
 import plotly.express as px
 import streamlit as st
 
@@ -19,9 +19,17 @@ from particle_analyzer.analysis import Analysis, analyze
 from particle_analyzer.backends import CLASSICAL_PRESETS, ClassicalBackend
 from particle_analyzer.calibration import Calibration
 from particle_analyzer.charts import distribution_figure, size_text
-from particle_analyzer.distribution import Uncertainty, percentile_uncertainty, summarize
+from particle_analyzer.distribution import (
+    FEW_PARTICLES,
+    Uncertainty,
+    Weighting,
+    percentile_uncertainty,
+    summarize,
+)
+from particle_analyzer.export import particle_table, to_csv
 from particle_analyzer.images import read_photo
 from particle_analyzer.overlay import draw_overlay
+from particle_analyzer.report import Report, make_pdf
 from particle_analyzer.synthetic import SyntheticSettings, make_image
 from particle_analyzer.yolo import YoloBackend, YoloUnavailable
 
@@ -37,7 +45,7 @@ SEM_CREDIT = (
 NO_SCALE = "Unknown: sizes in pixels"
 KNOWN_SCALE = "I know the µm per pixel"
 SCALE_BAR = "There is a scale bar in the photo"
-FEW_PARTICLES = 30  # with fewer, D10 and D90 rest on two or three particles
+INDIA = timezone(timedelta(hours=5, minutes=30))  # servers run on UTC, the date is for people
 
 
 # --- Slow steps, cached ---------------------------------------------------------------------------
@@ -68,28 +76,31 @@ def segment_yolo(photo: np.ndarray, confidence: float) -> np.ndarray:
 # --- The parts of the page ------------------------------------------------------------------------
 
 
-def choose_photo() -> np.ndarray | None:
-    """The photo in grey, or None as long as there isn't one."""
+def choose_photo() -> tuple[str, np.ndarray] | None:
+    """The photo's name and the photo in grey, or None as long as there isn't one."""
     source = st.sidebar.radio("Photo", [SYNTHETIC, SEM, UPLOAD])
     if source == SYNTHETIC:
-        return synthetic_photo()
+        return source, synthetic_photo()
     if source == SEM:
         st.sidebar.caption(SEM_CREDIT)
-        return read_photo(SEM_PHOTO.read_bytes())
+        return source, read_photo(SEM_PHOTO.read_bytes())
 
     upload = st.sidebar.file_uploader("Upload", type=["png", "jpg", "jpeg", "tif", "tiff", "bmp"])
     if upload is None:
         st.info("Upload a photo in the panel on the left.")
         return None
     try:
-        return read_photo(upload.getvalue())
+        return upload.name, read_photo(upload.getvalue())
     except ValueError as error:
         st.error(str(error))
         return None
 
 
-def find_particles(photo: np.ndarray) -> np.ndarray | None:
-    """The label image, from the method chosen in the panel. None if that method can't run here."""
+def find_particles(photo: np.ndarray) -> tuple[np.ndarray, dict[str, str]] | None:
+    """The label image, and the settings that gave it, for the report.
+
+    None if the chosen method can't run here.
+    """
     method = st.sidebar.radio(
         "How to find the particles",
         [ClassicalBackend.name, YoloBackend.name],
@@ -97,7 +108,8 @@ def find_particles(photo: np.ndarray) -> np.ndarray | None:
         "the background. YOLOv8-seg: a neural network trained on SEM photos of metal powders.",
     )
     if method == ClassicalBackend.name:
-        return segment_classical(photo, st.sidebar.selectbox("Kind of photo", CLASSICAL_PRESETS))
+        preset = st.sidebar.selectbox("Kind of photo", CLASSICAL_PRESETS)
+        return segment_classical(photo, preset), {"Method": method, "Kind of photo": preset}
 
     confidence = st.sidebar.slider(
         "Confidence",
@@ -108,10 +120,11 @@ def find_particles(photo: np.ndarray) -> np.ndarray | None:
         help="Lower finds more, but also more that isn't there.",
     )
     try:
-        return segment_yolo(photo, confidence)
+        labels = segment_yolo(photo, confidence)
     except YoloUnavailable as error:
         st.error(str(error))
         return None
+    return labels, {"Method": method, "Confidence": f"{confidence:.2f}"}
 
 
 def show_overlay(photo: np.ndarray, analysis: Analysis) -> None:
@@ -125,11 +138,17 @@ def show_overlay(photo: np.ndarray, analysis: Analysis) -> None:
     original.image(photo, width="stretch")
 
 
-def show_counts(analysis: Analysis) -> None:
-    measured, cut_off, too_small = st.columns(3)
-    measured.metric("Particles measured", len(analysis.particles))
-    cut_off.metric("Cut off by the edge", analysis.cut_off_count)
-    too_small.metric("Too small", analysis.too_small_count)
+def count_particles(analysis: Analysis) -> dict[str, int]:
+    return {
+        "Particles measured": len(analysis.particles),
+        "Cut off by the edge": analysis.cut_off_count,
+        "Too small": analysis.too_small_count,
+    }
+
+
+def show_counts(counts: dict[str, int]) -> None:
+    for column, (name, count) in zip(st.columns(len(counts)), counts.items(), strict=True):
+        column.metric(name, count)
 
 
 def choose_calibration() -> Calibration | None:
@@ -191,7 +210,8 @@ def d_value_uncertainties(
     }
 
 
-def show_distribution(sizes: np.ndarray, calibration: Calibration | None) -> None:
+def show_distribution(sizes: np.ndarray, calibration: Calibration | None) -> Weighting:
+    """Returns what was chosen under "Weigh by", so that the report shows the same charts."""
     unit = "µm" if calibration else "px"
     st.header("Size distribution")
     weighting = st.radio(
@@ -223,35 +243,54 @@ def show_distribution(sizes: np.ndarray, calibration: Calibration | None) -> Non
     )
     if summary.count < FEW_PARTICLES:
         st.warning(f"Only {summary.count} particles. Measure more photos of the same sample.")
+    return weighting
 
 
-def show_table(analysis: Analysis, calibration: Calibration | None) -> None:
-    unit, scale = ("µm", calibration.microns_per_pixel) if calibration else ("px", 1.0)
-    rows = [
-        {
-            "Particle": particle.label,
-            f"Diameter ({unit})": particle.diameter * scale,
-            f"Length ({unit})": particle.length * scale,
-            f"Width ({unit})": particle.width * scale,
-            "Aspect ratio": particle.aspect_ratio,
-            "Circularity": particle.circularity,
-        }
-        for particle in analysis.particles
-    ]
+def describe_scale(calibration: Calibration | None) -> str:
+    if calibration is None:
+        return "unknown, so sizes are in pixels"
+    percent = 100 * calibration.relative_uncertainty
+    return f"{calibration.microns_per_pixel:.4g} µm per pixel ± {percent:.2g}%"
+
+
+def show_table_and_downloads(analysis: Analysis, calibration: Calibration | None, report: Report):
+    table = particle_table(analysis.particles, calibration)
     with st.expander("Every particle"):
-        st.dataframe(pd.DataFrame(rows).round(3), hide_index=True)
+        st.dataframe(table.round(3), hide_index=True)
+
+    name = Path(report.source.removeprefix("Example: ")).stem  # "photo", without ".png"
+    csv_column, pdf_column = st.columns(2)
+    csv_column.download_button(
+        "Download every particle (CSV)",
+        to_csv(table),
+        f"{name}-particles.csv",
+        "text/csv",
+        on_click="ignore",  # nothing on the page changes, so don't run it all again
+        width="stretch",
+    )
+    pdf_column.download_button(
+        "Download the report (PDF)",
+        # A function, not the file: the PDF takes about a second, so it is only made on a click.
+        lambda: make_pdf(report),
+        f"{name}-report.pdf",
+        "application/pdf",
+        on_click="ignore",
+        width="stretch",
+    )
 
 
 def main() -> None:
     st.set_page_config(page_title="Particle Size Analyzer", page_icon="🧪", layout="wide")
     st.title("Particle Size Analyzer")
 
-    photo = choose_photo()
-    if photo is None:
+    chosen = choose_photo()
+    if chosen is None:
         return
-    labels = find_particles(photo)
-    if labels is None:
+    source, photo = chosen
+    found = find_particles(photo)
+    if found is None:
         return
+    labels, settings = found
     min_diameter = st.sidebar.number_input(
         "Ignore particles smaller than (pixels)",
         min_value=0,
@@ -261,7 +300,8 @@ def main() -> None:
     analysis = analyze(labels, min_diameter)
     calibration = choose_calibration()
 
-    show_counts(analysis)
+    counts = count_particles(analysis)
+    show_counts(counts)
     show_overlay(photo, analysis)
     if st.session_state["scale"] == SCALE_BAR:
         show_scale_bar_finder(photo)
@@ -271,8 +311,21 @@ def main() -> None:
         )
         return
     sizes = calibration.length(analysis.diameters) if calibration else analysis.diameters
-    show_distribution(sizes, calibration)
-    show_table(analysis, calibration)
+    weighting = show_distribution(sizes, calibration)
+    settings["Smallest size measured"] = f"{min_diameter} pixels"
+    settings["Scale"] = describe_scale(calibration)
+    report = Report(
+        source=source,
+        picture=draw_overlay(photo, analysis),
+        sizes=sizes,
+        unit="µm" if calibration else "px",
+        weighting=weighting,
+        scale_uncertainty=calibration.relative_uncertainty if calibration else 0.0,
+        counts=counts,
+        settings=settings,
+        created=datetime.now(INDIA),
+    )
+    show_table_and_downloads(analysis, calibration, report)
 
 
 main()
