@@ -28,10 +28,14 @@ in labs working on crystallization, pharmaceuticals and materials science.
 - **App:** upload a photo, choose the method, and check every outline by eye. Particles that are left out (cut off
   by the edge, or too small) are shown and counted. Give it the scale, and it shows D10 / D50 / D90 with their
   uncertainty, a histogram and the cumulative curve in µm, by number or by volume
+- **Downloads:** every particle as a CSV table, and a one-page PDF report with the outlined photo, the charts, the
+  D values with their uncertainty, and the settings that were used
 - **Two ways to find particles:** the classical one above, and a neural network (YOLOv8-seg) trained further
   on those SEM photos. Both give the same kind of result, so everything after them stays the same
 
 ![The app](docs/images/app.png)
+
+<img src="docs/images/report.png" alt="The PDF report" width="420">
 
 ### Which one is better?
 
@@ -58,12 +62,11 @@ the same powders as the training photos, so expect less from YOLO on a new powde
 
 ## What it will do
 
-1. Export a CSV and a short report
-2. Measure video and webcam streams
+Measure video and webcam streams.
 
 ## Tech stack
 
-Python · OpenCV · scikit-image · Ultralytics YOLOv8 · NumPy / pandas · Plotly · Streamlit
+Python · OpenCV · scikit-image · Ultralytics YOLOv8 · NumPy / pandas · Plotly · matplotlib · Streamlit
 
 ## Run it
 
@@ -124,6 +127,8 @@ particle_analyzer/
   measurement.py     # size and shape of every particle
   calibration.py     # pixels to µm, with the uncertainty of the scale
   charts.py          # histogram and cumulative curve
+  export.py          # the table with every particle, and the CSV file
+  report.py          # the one-page PDF
   distribution.py    # D10 / D50 / D90, span, histogram, and their uncertainty
   backends.py        # one interface for both ways to find particles
   yolo.py            # the neural network behind that interface

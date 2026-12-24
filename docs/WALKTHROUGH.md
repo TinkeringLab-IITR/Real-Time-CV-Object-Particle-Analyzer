@@ -1488,3 +1488,83 @@ If the method missed the small ones, D10 is wrong by more than its ±. Only look
    include particles that were missed or outlined wrongly.
 5. **Why doesn't the span change when you change the scale?**
    It is (D90 − D10) / D50. The scale multiplies all three by the same factor, which cancels.
+
+## Day 12 — The CSV file and the one-page report
+
+### What was built
+
+Two buttons at the bottom of the app:
+
+- **Every particle (CSV):** one row per particle with its position, size and shape, for Excel or Python.
+- **The report (PDF):** one A4 page with the outlined photo, both charts, the D values by number *and* by volume with
+  their uncertainty, how many particles were left out, and every setting that was used.
+
+![The report](images/report.png)
+
+### Files
+
+| File | What it does |
+|---|---|
+| `particle_analyzer/export.py` | `particle_table` makes the table, `to_csv` the file. The table on the page uses it too. |
+| `particle_analyzer/report.py` | `Report` holds everything that goes on the page. `make_pdf` draws it. |
+| `app.py` | Collects the settings while you choose them, and offers the two buttons. |
+
+### How the page is drawn
+
+`make_pdf` works like a pin board. The page is a matplotlib `Figure` in the size of A4, and every part gets a fixed
+place, given as fractions of the page: 0 is the left or bottom edge, 1 the right or top edge. `_add_picture`,
+`_add_charts`, `_add_table` and `_add_settings` each pin one thing. `savefig` with `format="pdf"` writes the file into
+memory (`BytesIO`), so nothing is stored on the server.
+
+**Why matplotlib, when the app uses Plotly?** To turn a Plotly chart into a PDF you need a whole Chrome browser on the
+server. Matplotlib writes PDF by itself. The price is that the two charts are described twice. The numbers in them are
+not: both use `histogram`, `cumulative_curve` and `summarize`.
+
+### Why it was designed this way
+
+**The settings belong to the result.** "D50 = 15.1 µm" can't be checked without the method, the scale and the smallest
+size. With them, someone else can repeat the measurement and should get the same numbers.
+
+**Both weightings in the table.** By number and by volume, D50 can differ a lot. A report with one unlabelled D50 is a
+common source of confusion, so the page always has both, with their names.
+
+**The warning goes along.** A PDF is passed on without the app around it. So the note about what ± doesn't cover, and
+the one about too few particles, are printed on the page.
+
+**The PDF is only made when you click.** Streamlit runs the whole script after every change, and drawing the page takes
+about a second. The button gets a *function* instead of the finished file, and calls it on a click.
+
+**Six digits that matter, not three decimals.** With three decimals a particle of 0.0004 µm would become 0.000. The
+format `%.6g` keeps six digits whatever the size.
+
+**The font is fixed.** The first version looked different on another computer, because matplotlib took the font from
+there. DejaVu Sans comes with matplotlib, so the page is now the same everywhere.
+
+### How the tests build confidence
+
+- `test_export.py` (6): scale, reading the file back, very small sizes, no particles.
+- `test_report.py` (14): the PDF is **opened again with another program** (`pypdf`). It must be one A4 page with the same
+  D values that `summarize` gives. Also: one single particle, a file name with `$` signs (matplotlib would read those
+  as a formula), a 12 megapixel photo.
+- `test_app.py` (2 new): the buttons are there, and gone when nothing was found.
+- Both files were downloaded in a real browser, and the page was looked at.
+
+### Known limits
+
+- File names in Hindi or Chinese show as boxes in the PDF: DejaVu Sans doesn't have those letters.
+- One report describes one photo.
+
+### Interview questions for Day 12
+1. **Why does the report contain the settings?**
+   So that the result can be repeated. The same photo with another method or scale gives other numbers.
+2. **Why use a second plotting library for the PDF?**
+   Plotly needs a browser to make a PDF, and matplotlib doesn't. The calculations are shared, so the numbers can't
+   differ.
+3. **How do you test a PDF?**
+   Open it with another library, and check the page size, the number of pages and the text. Whether it looks good
+   still needs a person.
+4. **What does the ± in the report leave out?**
+   Particles that were missed or outlined wrongly. That is why the photo with the outlines is on the same page.
+5. **Why does the button get a function and not the file?**
+   The script runs again after every change on the page. The PDF would be drawn each time, although hardly anyone
+   downloads it each time.
