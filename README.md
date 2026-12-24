@@ -55,3 +55,44 @@ python3 src/week1_demo.py --synthetic --headless --save-output outputs/synthetic
 # Run unit tests
 python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## Week 2 Implementation
+
+### Reference Results
+
+**1. Touching-Particle Separation: Week 1 Contours vs. Week 2 Watershed (`6 merged` → `10 separated`)**
+![Week 2 Touching Particle Separation](outputs/week2/touching/week2_comparison.png)
+
+**2. Watershed Pipeline on Standard Coin Reference (`data/sample_coins.jpg` — 8/8 coins)**
+![Week 2 Watershed Pipeline on Sample Coins](outputs/week2/coins/week2_watershed_pipeline.png)
+
+**3. Real-Time Multi-Object Centroid Tracking & Live HUD (Persistent IDs, Trails, ~90 FPS)**
+![Week 2 Real-Time Tracking Storyboard](outputs/week2/tracking/week2_realtime_tracking.png)
+
+### What Was Added (Week 2)
+- `src/watershed.py` (`fill_mask_holes`, `segment_watershed`, `WatershedConfig`): fills internal mask holes (such as reflections or coin engravings), computes the Euclidean Distance Transform, extracts per-blob relative foreground peaks (preserving small particles alongside large ones), and applies marker-controlled `cv2.watershed` to split touching or overlapping particles cleanly.
+- `src/tracker.py` (`CentroidTracker`, `annotate_tracked_frame`): lightweight NumPy nearest-neighbor centroid tracker assigning persistent `ID #N` labels across video frames, drawing tapered motion trails, and rendering a live HUD (`Live Count`, `Unique Seen`, mode, and smoothed FPS).
+- `src/synthetic.py` (`generate_touching_scene`, `SyntheticParticleStream`): adds reproducible touching-particle clusters and an animated moving-particle stream for camera-free Watershed and real-time tracking benchmarks.
+- `src/visualize.py` (`build_watershed_grid`, `build_touching_comparison`, `build_tracking_storyboard`): generates 6-panel Watershed walkthroughs, Week 1 vs. Week 2 side-by-side comparisons, and multi-frame tracking storyboards.
+- `src/week2_demo.py`: real-time runnable demo with live OpenCV trackbars (`DistPct`, `Blur`, `MinArea`, `Watershed`, `Trails`), webcam/video/image support, `--synthetic-touching`, `--synthetic-video`, `--save-output`, and `--headless` modes.
+- `tests/test_week2.py`: 4 new unit tests (9 total across Week 1 & Week 2) verifying touching-particle separation, 8/8 coin segmentation, persistent ID tracking & deregistration, and CLI output export.
+
+### How to Run (Week 2)
+```bash
+# Run real-time Watershed + centroid tracker on live webcam
+python3 src/week2_demo.py
+
+# Run Watershed pipeline on the standard coin reference photo
+python3 src/week2_demo.py --input data/sample_coins.jpg --headless --min-area 200 --save-output outputs/week2/coins
+
+# Compare Week 1 Contours vs. Week 2 Watershed on touching particles
+python3 src/week2_demo.py --synthetic-touching --headless --min-area 80 --save-output outputs/week2/touching
+
+# Run real-time tracking & FPS demo without a webcam
+python3 src/week2_demo.py --synthetic-video --headless --min-area 60 --save-output outputs/week2/tracking
+
+# Run all Week 1 + Week 2 unit tests
+python3 -m unittest discover -s tests -v
+```

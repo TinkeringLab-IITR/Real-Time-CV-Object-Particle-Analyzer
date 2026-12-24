@@ -168,3 +168,109 @@ def save_pipeline_outputs(
     cv2.imwrite(str(pipeline_file), grid)
     cv2.imwrite(str(annotated_file), annotated)
     return pipeline_file, annotated_file
+
+
+def _render_distance_heatmap(dist_transform: np.ndarray) -> np.ndarray:
+    """Normalize a float32 distance transform to a crisp Turbo/Jet BGR heatmap."""
+    norm = cv2.normalize(dist_transform, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+    cmap = getattr(cv2, "COLORMAP_TURBO", cv2.COLORMAP_JET)
+    return cv2.applyColorMap(norm, cmap)
+
+
+def _render_watershed_boundaries(original: np.ndarray, markers: np.ndarray) -> np.ndarray:
+    """Highlight watershed ridge lines in bright red over the original frame."""
+    overlay = original.copy()
+    ridge = (markers == -1).astype(np.uint8) * 255
+    ridge = cv2.dilate(ridge, np.ones((3, 3), np.uint8), iterations=1)
+    overlay[ridge > 0] = (30, 40, 235)
+    return overlay
+
+
+def build_watershed_grid(
+    original: np.ndarray,
+    filled_mask: np.ndarray,
+    dist_transform: np.ndarray,
+    sure_fg: np.ndarray,
+    markers: np.ndarray,
+    annotated: np.ndarray,
+    metrics: List[ParticleMetrics],
+    panel_size: Tuple[int, int] = (440, 330),
+) -> np.ndarray:
+    """Assemble a labeled 2x3 visual walkthrough of the Week 2 Watershed pipeline."""
+    pad = 14
+    dist_vis = _render_distance_heatmap(dist_transform)
+    boundary_vis = _render_watershed_boundaries(original, markers)
+
+    p1 = _make_panel(original, "1. Original Input", panel_size)
+    p2 = _make_panel(filled_mask, "2. Filled Binary Mask", panel_size)
+    p3 = _make_panel(dist_vis, "3. Distance Transform (Peaks)", panel_size)
+    p4 = _make_panel(sure_fg, "4. Sure-Foreground Markers", panel_size)
+    p5 = _make_panel(boundary_vis, "5. Watershed Split Boundaries", panel_size)
+    p6 = _make_panel(annotated, f"6. Final Separated Output ({len(metrics)})", panel_size)
+
+    ph, pw = p1.shape[:2]
+    grid = np.full((2 * ph + 3 * pad, 3 * pw + 4 * pad, 3), 232, dtype=np.uint8)
+    panels = [[p1, p2, p3], [p4, p5, p6]]
+    for r in range(2):
+        for c in range(3):
+            y = pad + r * (ph + pad)
+            x = pad + c * (pw + pad)
+            grid[y : y + ph, x : x + pw] = panels[r][c]
+    return grid
+
+
+def build_touching_comparison(
+    naive_annotated: np.ndarray,
+    naive_count: int,
+    dist_transform: np.ndarray,
+    sure_fg: np.ndarray,
+    watershed_annotated: np.ndarray,
+    watershed_count: int,
+    panel_size: Tuple[int, int] = (460, 345),
+) -> np.ndarray:
+    """Build a crisp 1x3 comparison: Week 1 Contours vs Distance/Markers vs Week 2 Watershed."""
+    pad = 14
+    dist_vis = _render_distance_heatmap(dist_transform)
+    # Overlay sure-foreground peaks in bright white on the distance heatmap
+    dist_with_peaks = dist_vis.copy()
+    peak_contours, _ = cv2.findContours(sure_fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(dist_with_peaks, peak_contours, -1, (255, 255, 255), 2, cv2.LINE_AA)
+
+    p1 = _make_panel(
+        naive_annotated,
+        f"Week 1: External Contours (Merged = {naive_count})",
+        panel_size,
+    )
+    p2 = _make_panel(
+        dist_with_peaks,
+        "Distance Transform + Seed Markers",
+        panel_size,
+    )
+    p3 = _make_panel(
+        watershed_annotated,
+        f"Week 2: Watershed Separated (Count = {watershed_count})",
+        panel_size,
+    )
+
+    ph, pw = p1.shape[:2]
+    grid = np.full((ph + 2 * pad, 3 * pw + 4 * pad, 3), 232, dtype=np.uint8)
+    for c, panel in enumerate([p1, p2, p3]):
+        x = pad + c * (pw + pad)
+        grid[pad : pad + ph, x : x + pw] = panel
+    return grid
+
+
+def build_tracking_storyboard(
+    frames_with_titles: List[Tuple[str, np.ndarray]],
+    panel_size: Tuple[int, int] = (460, 345),
+) -> np.ndarray:
+    """Assemble a 1xN storyboard strip demonstrating real-time tracking & trails over time."""
+    pad = 14
+    panels = [_make_panel(img, title, panel_size) for title, img in frames_with_titles]
+    ph, pw = panels[0].shape[:2]
+    n = len(panels)
+    grid = np.full((ph + 2 * pad, n * pw + (n + 1) * pad, 3), 232, dtype=np.uint8)
+    for idx, panel in enumerate(panels):
+        x = pad + idx * (pw + pad)
+        grid[pad : pad + ph, x : x + pw] = panel
+    return grid
