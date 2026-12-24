@@ -51,7 +51,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 13 (24 Dec):** Video / webcam stream mode (frame sampling, running PSD)
 - [ ] **Day 14 (25 Dec):** Test on 5–10 diverse images (noisy, overlapping, low contrast); document limitations
 - [ ] **Day 15 (25 Dec):** Performance pass (image downscaling, caching), error handling
-- [ ] **Day 16 (26 Dec):** Deploy to Streamlit Community Cloud
+- [x] **Day 16 (26 Dec):** Deploy to Streamlit Community Cloud. Done early, on 24 Dec: https://particle-size-analyzer.streamlit.app (classical method only; PyTorch is not installed online)
 - [ ] **Day 17 (26 Dec):** README written as a client report: problem, method, validation, limitations
 - [ ] **Day 18 (27 Dec):** Walkthrough doc final pass + demo script
 - [ ] **Day 19 (28 Dec):** Buffer / final fixes (28–31 Dec)

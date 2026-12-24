@@ -4,6 +4,8 @@ Real-time computer-vision tool that turns microscope or optical images into a
 **particle size distribution** in seconds, replacing 15–30 minutes of manual measurement
 in labs working on crystallization, pharmaceuticals and materials science.
 
+**Live app:** https://particle-size-analyzer.streamlit.app
+
 > Built for Tinkering Lab IITR Winter Projects 2026. 🚧 Work in progress, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Working so far
