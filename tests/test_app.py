@@ -174,3 +174,85 @@ def test_offers_the_table_and_the_report(app):
 def test_no_downloads_without_particles(app):
     upload(app, np.full((200, 200), 180, dtype=np.uint8))
     assert not app.get("download_button")
+
+
+# --- Video and camera ---------------------------------------------------------------------------
+
+
+def open_page(at, name, every=3.0):
+    widget(at.radio, "What to measure").set_value(name).run()
+    widget(at.number_input, "Look at a frame every (seconds)").set_value(every)
+    return at.run()
+
+
+def press(at, label):
+    return widget(at.button, label).click().run()
+
+
+def test_example_video_is_measured_when_started(app):
+    open_page(app, "Video")
+    assert not app.metric
+    press(app, "Start")
+    assert not app.exception and not app.error
+    # 13 s of video. The sample stands still from 3 s to 6 s, so one of the two views is skipped.
+    assert metric(app, "Frames looked at") == "5"
+    assert metric(app, "Frames counted") == "4"
+    assert int(metric(app, "Particles measured")) == len(app.dataframe[0].value) > 100
+    assert "Time (s)" in app.dataframe[0].value.columns
+    assert len(app.get("download_button")) == 2
+
+
+def test_results_stay_when_the_scale_is_filled_in_afterwards(app):
+    press(open_page(app, "Video"), "Start")
+    in_pixels = number_in(metric(app, "D50"))
+    choose_scale(app, "I know the µm per pixel", **{"µm per pixel": 0.5})
+    assert not app.exception
+    assert number_in(metric(app, "D50")) == pytest.approx(in_pixels / 2, rel=0.01)
+
+
+def test_stop_keeps_what_was_counted(app):
+    press(open_page(app, "Video"), "Start")
+    before = metric(app, "Particles measured")
+    press(app, "Stop")
+    assert metric(app, "Particles measured") == before
+
+
+def test_file_that_is_no_video_gets_a_message(app):
+    open_page(app, "Video")
+    widget(app.radio, "Video").set_value("My own video").run()
+    assert "Upload a video" in app.info[0].value
+    app.file_uploader[0].set_value(("clip.mp4", b"not a video", "video/mp4")).run()
+    press(app, "Start")
+    assert not app.exception
+    assert "can't be read as a video" in app.error[0].value
+
+
+class PretendCamera:
+    """So that the tests never switch on a real camera. Shows one picture, then is unplugged."""
+
+    def __init__(self, pictures):
+        self.pictures = pictures
+
+    def isOpened(self):
+        return bool(self.pictures)
+
+    def read(self):
+        return (True, self.pictures.pop()) if self.pictures else (False, None)
+
+    def release(self):
+        pass
+
+
+def test_camera_is_measured(app, monkeypatch):
+    photo = make_image(SyntheticSettings(particle_count=12), seed=3).image
+    monkeypatch.setattr(cv2, "VideoCapture", lambda number: PretendCamera([photo]))
+    press(open_page(app, "Live camera"), "Start")
+    assert not app.exception
+    assert metric(app, "Particles measured") == "12"
+
+
+def test_no_camera_gets_a_message(app, monkeypatch):
+    monkeypatch.setattr(cv2, "VideoCapture", lambda number: PretendCamera([]))
+    press(open_page(app, "Live camera"), "Start")
+    assert not app.exception
+    assert "No camera found" in app.error[0].value

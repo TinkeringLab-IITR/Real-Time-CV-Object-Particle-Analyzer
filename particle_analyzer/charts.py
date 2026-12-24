@@ -104,3 +104,22 @@ def _add_d_values(figure: go.Figure, summary: SizeSummary, unit: str) -> None:
         row=2,
         col=1,
     )
+
+
+def convergence_figure(totals: list[int], d50: list[float], unit: str) -> go.Figure:
+    """D50 after each counted frame, against the number of particles measured until then."""
+    figure = go.Figure()
+    figure.add_scatter(
+        x=totals,
+        y=d50,
+        customdata=[size_text(value) for value in d50],
+        hovertemplate=f"D50 after %{{x}} particles<br>%{{customdata}} {unit}<extra></extra>",
+        mode="lines+markers",
+        line={"color": BLUE, "width": 2},
+        marker={"color": BLUE, "size": 8},
+    )
+    # From zero, so that a tiny wobble doesn't look like a jump.
+    figure.update_yaxes(title=f"D50 ({unit})", rangemode="tozero", gridcolor=GRID)
+    figure.update_xaxes(title="Particles measured so far", rangemode="tozero", showgrid=False)
+    figure.update_layout(showlegend=False, height=300, margin={"l": 10, "r": 10, "t": 20, "b": 10})
+    return figure
