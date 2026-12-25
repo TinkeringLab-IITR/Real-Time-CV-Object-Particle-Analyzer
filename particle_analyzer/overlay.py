@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from particle_analyzer.analysis import Analysis
+from particle_analyzer.backends import working_scale
 
 # Red, green, blue. Blue and orange stay different for people who can't tell red from green.
 MEASURED_COLOR = (37, 125, 224)
@@ -11,10 +12,18 @@ LEFT_OUT_COLOR = (244, 114, 48)
 
 
 def draw_overlay(gray: np.ndarray, analysis: Analysis) -> np.ndarray:
-    """An RGB picture: measured particles get blue outlines, the ones left out orange ones."""
+    """An RGB picture: measured particles get blue outlines, the ones left out orange ones.
+
+    A large photo gives a smaller picture. A screen can't show more, and it saves a lot of memory.
+    """
     labels = analysis.labels
+    scale = working_scale(gray.shape)
+    if scale < 1:
+        size = (max(1, round(gray.shape[1] * scale)), max(1, round(gray.shape[0] * scale)))
+        gray = cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
+        labels = cv2.resize(labels, size, interpolation=cv2.INTER_NEAREST)
     # One colour per label number, so that `colors[labels]` colours the whole photo at once.
-    colors = np.full((int(labels.max()) + 1, 3), LEFT_OUT_COLOR, dtype=np.uint8)
+    colors = np.full((int(analysis.labels.max()) + 1, 3), LEFT_OUT_COLOR, dtype=np.uint8)
     colors[[particle.label for particle in analysis.particles]] = MEASURED_COLOR
 
     # About 2 pixels in a photo of 1000, and thicker in larger ones, which are shown shrunken.

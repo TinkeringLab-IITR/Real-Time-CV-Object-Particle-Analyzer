@@ -3,6 +3,7 @@
 import numpy as np
 
 from particle_analyzer.analysis import analyze
+from particle_analyzer.backends import WORKING_SIZE
 from particle_analyzer.overlay import LEFT_OUT_COLOR, MEASURED_COLOR, draw_overlay, outlines
 
 
@@ -59,3 +60,12 @@ def test_thickness():
     labels = np.zeros((30, 30), dtype=np.int32)
     labels[5:25, 5:25] = 1
     assert outlines(labels, thickness=3)[15].nonzero()[0].tolist() == [5, 6, 7, 22, 23, 24]
+
+
+def test_a_large_photo_gives_a_smaller_picture_with_the_same_outlines():
+    labels = np.zeros((1000, 2 * WORKING_SIZE), dtype=np.int32)
+    labels[200:600, 200:600] = 1
+    picture = draw_overlay(np.zeros(labels.shape, dtype=np.uint8), analyze(labels))
+    assert picture.shape == (500, WORKING_SIZE, 3)
+    assert tuple(picture[101, 200]) == MEASURED_COLOR  # on the upper edge of the square
+    assert tuple(picture[200, 200]) == (0, 0, 0)  # in its middle

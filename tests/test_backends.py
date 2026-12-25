@@ -3,10 +3,17 @@ answers are known exactly. The last test uses the real one."""
 
 import sys
 
+import cv2
 import numpy as np
 import pytest
 
-from particle_analyzer.backends import ClassicalBackend
+from particle_analyzer.backends import (
+    CLASSICAL_PRESETS,
+    WORKING_SIZE,
+    ClassicalBackend,
+    segment_photo,
+    working_scale,
+)
 from particle_analyzer.evaluation import compare_labels
 from particle_analyzer.preprocessing import PreprocessSettings, make_mask
 from particle_analyzer.segmentation import split_touching
@@ -179,3 +186,51 @@ def test_the_trained_network_finds_bright_round_particles():
     truth = make_image(scene, seed=0)
     score = compare_labels(YoloBackend.load().segment(truth.image), truth.labels)
     assert score.recall > 0.5 and score.precision > 0.5
+
+
+def test_dark_particles_are_shown_to_the_network_as_bright():
+    network = FakeNetwork()
+    YoloBackend(network, dark_particles=True).segment(PHOTO)  # PHOTO is 50 everywhere
+    assert network.pixels == pytest.approx((255 - 50) / 255)
+
+
+# --- Photos of any size -----------------------------------------------------------------------
+
+
+class RememberingBackend(ClassicalBackend):
+    def segment(self, image):
+        self.seen = image.shape
+        return super().segment(image)
+
+
+def test_a_small_photo_is_used_as_it_is():
+    image = make_image(seed=1).image
+    assert np.array_equal(
+        segment_photo(ClassicalBackend(), image), ClassicalBackend().segment(image)
+    )
+
+
+def test_a_large_photo_is_shrunk_but_the_answer_has_its_original_size():
+    truth = make_image(SyntheticSettings(particle_count=20), seed=1)
+    size = (4 * 640, 4 * 480)
+    photo = cv2.resize(truth.image, size, interpolation=cv2.INTER_CUBIC)
+    labels = cv2.resize(truth.labels, size, interpolation=cv2.INTER_NEAREST)
+    backend = RememberingBackend()
+    found = segment_photo(backend, photo)
+    assert max(backend.seen) == WORKING_SIZE
+    assert found.shape == photo.shape
+    score = compare_labels(found, labels)
+    assert (score.recall, score.precision) == (1, 1)
+    assert np.abs(score.diameter_errors).max() < 0.03
+
+
+def test_working_scale():
+    assert working_scale((480, 640)) == 1
+    assert working_scale((2 * WORKING_SIZE, 100, 3)) == 0.5
+
+
+@pytest.mark.parametrize("shape", [(1, 1), (2, 3), (3, 200), (10, 10), (2, 5000)])
+@pytest.mark.parametrize("backend", [*CLASSICAL_PRESETS.values(), YoloBackend(FakeNetwork())])
+def test_strange_photo_sizes_do_not_crash(backend, shape):
+    photo = np.random.default_rng(0).integers(0, 255, shape, dtype=np.uint8)
+    assert segment_photo(backend, photo).shape == shape

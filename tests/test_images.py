@@ -1,6 +1,9 @@
+import io
+
 import cv2
 import numpy as np
 import pytest
+from PIL import Image
 
 from particle_analyzer.images import read_photo
 
@@ -30,3 +33,12 @@ def test_a_dim_16_bit_photo_uses_the_full_range():
 def test_other_files_get_a_readable_message(data):
     with pytest.raises(ValueError, match="can't be read as a photo"):
         read_photo(data)
+
+
+@pytest.mark.parametrize("side", [7000, 20_000])  # above our limit, and above Pillow's own as well
+def test_a_small_file_with_a_gigantic_picture_is_refused(side):
+    file = io.BytesIO()
+    Image.new("1", (side, side)).save(file, "PNG")
+    assert len(file.getvalue()) < 1_000_000
+    with pytest.raises(ValueError, match="limit is 40 megapixels"):
+        read_photo(file.getvalue())

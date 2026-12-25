@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from particle_analyzer.analysis import analyze
+from particle_analyzer.backends import segment_photo
 from particle_analyzer.calibration import Calibration
 from particle_analyzer.charts import convergence_figure, distribution_figure
 from particle_analyzer.export import particle_table
@@ -133,7 +134,7 @@ def _run(
     live = st.empty()  # one place on the page, whose content is replaced for every frame
     with closing(frames):  # also releases the camera when the page is run again
         for frame in frames:
-            analysis = analyze(backend.segment(frame.image), min_diameter)
+            analysis = analyze(segment_photo(backend, frame.image), min_diameter)
             counted = run.distribution.add(frame.seconds, analysis)
             picture = draw_overlay(frame.image, analysis)
             if counted:

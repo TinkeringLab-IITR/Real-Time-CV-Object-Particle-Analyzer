@@ -255,3 +255,30 @@ def test_no_camera_gets_a_message(app, monkeypatch):
     press(open_page(app, "Live camera"), "Start")
     assert not app.exception
     assert "No camera found" in app.error[0].value
+
+
+# --- Difficult photos -----------------------------------------------------------------------------
+
+
+def test_dark_particles_need_the_tick_for_yolo(app):
+    widget(app.radio, "How to find the particles").set_value("YOLOv8-seg").run()
+    before = int(metric(app, "Particles measured"))
+    widget(app.checkbox, "The particles are darker than the background").check().run()
+    assert not app.exception
+    assert int(metric(app, "Particles measured")) > 1.5 * before
+
+
+def test_tiny_particles_are_a_warning(app):
+    tiny = SyntheticSettings(particle_count=80, median_diameter=8)
+    upload(app, make_image(tiny, seed=0).image)
+    assert "less than 10 pixels" in app.warning[0].value
+
+
+def test_large_photo_keeps_its_own_pixels(app):
+    small = make_image(SyntheticSettings(particle_count=12), seed=3).image
+    upload(app, small)
+    before = number_in(metric(app, "D50"))
+    upload(app, cv2.resize(small, None, fx=5, fy=5, interpolation=cv2.INTER_CUBIC))
+    assert not app.exception
+    assert metric(app, "Particles measured") == "12"
+    assert number_in(metric(app, "D50")) == pytest.approx(5 * before, rel=0.03)
