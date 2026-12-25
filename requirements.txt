@@ -1,0 +1,7 @@
+numpy>=1.26
+opencv-python-headless>=4.9   # headless: no GUI windows needed in Colab/servers
+matplotlib>=3.8
+tifffile>=2024.2.12           # reliable 16-bit / multi-page TIFF writing and reading
+scikit-image>=0.22            # openly licensed sample images (and later: measurement tools)
+pooch>=1.8                    # lets scikit-image download its larger sample files
+pytest>=8.0

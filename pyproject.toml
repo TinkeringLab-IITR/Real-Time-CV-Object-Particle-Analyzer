@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psa"
+version = "0.3.0"
+description = "Particle Size Analyzer: measure particles in images with OpenCV"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.26",
+    "opencv-python-headless>=4.9",
+    "matplotlib>=3.8",
+    "tifffile>=2024.2.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "scikit-image>=0.22", "pooch>=1.8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
