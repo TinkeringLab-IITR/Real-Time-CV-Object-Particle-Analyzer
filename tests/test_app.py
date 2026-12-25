@@ -92,7 +92,6 @@ def test_without_yolo_installed_the_app_explains_and_stays_usable(app, monkeypat
 
 
 def test_yolo_measures_the_sem_example(app):
-    pytest.importorskip("ultralytics")
     widget(app.radio, "Photo").set_value("Example: metal powder (SEM)").run()
     widget(app.radio, "How to find the particles").set_value("YOLOv8-seg").run()
     assert not app.exception and not app.error

@@ -34,7 +34,7 @@ class Method:
         """Raises YoloUnavailable if the neural network can't run here."""
         if self.name == ClassicalBackend.name:
             return CLASSICAL_PRESETS[self.preset]
-        return YoloBackend(load_yolo().model, self.confidence)
+        return YoloBackend(load_yolo().network, self.confidence)
 
     def describe(self) -> dict[str, str]:
         """For the report."""

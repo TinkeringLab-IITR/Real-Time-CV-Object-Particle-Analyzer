@@ -44,18 +44,24 @@ def train(data_yaml: Path, start_weights: str, epochs: int) -> Path:
     return RUN_FOLDER / "powder/weights/last.pt"
 
 
+def save_as_onnx(weights: Path) -> Path:
+    """Write the network as an ONNX file next to `weights`. That is the one the app uses."""
+    # dynamic: photos don't have to be square.
+    return Path(YOLO(str(weights)).export(format="onnx", imgsz=IMAGE_SIZE, dynamic=True))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path, help="the folder with data.yaml in it")
     parser.add_argument("--epochs", type=int, default=25, help="how often to see every photo")
     parser.add_argument("--start", default="yolov8n-seg.pt", help="weights to start from")
-    parser.add_argument("--out", type=Path, default=DEFAULT_WEIGHTS)
+    parser.add_argument("--out", type=Path, default=DEFAULT_WEIGHTS.with_suffix(".pt"))
     args = parser.parse_args()
 
     finished = train(args.folder / "data.yaml", args.start, args.epochs)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(finished, args.out)
-    print(f"Saved the trained weights to {args.out}")
+    print(f"Saved the trained weights to {args.out} and {save_as_onnx(args.out)}")
 
 
 if __name__ == "__main__":

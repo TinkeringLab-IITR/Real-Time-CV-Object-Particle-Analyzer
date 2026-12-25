@@ -7,3 +7,4 @@ pandas>=2.2
 streamlit>=1.52
 plotly>=6.0
 matplotlib>=3.9
+onnxruntime>=1.20
