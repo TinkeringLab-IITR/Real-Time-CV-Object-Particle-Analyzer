@@ -1066,10 +1066,10 @@ learn which ones make a particle.
 | File | What it does |
 |---|---|
 | `particle_analyzer/backends.py` | `Backend`, the interface, and `ClassicalBackend`. |
-| `particle_analyzer/yolo.py` | `YoloBackend`: runs the network and turns its masks into a label image. |
+| `particle_analyzer/yolo.py` | `YoloBackend`: runs the network and turns its masks into a label image. Rewritten on 25 Dec, see [YOLO without PyTorch](#25-december--yolo-without-pytorch-so-that-it-runs-online). |
 | `scripts/train_yolo.py` | The fine-tuning. |
 | `models/powder-yolov8n-seg.pt` | The trained weights (7 MB), in git so that the app can use them. |
-| `requirements-yolo.txt` | Ultralytics and PyTorch, only for those who want this backend. |
+| `requirements-yolo.txt` | Ultralytics and PyTorch, only for training. |
 | `tests/test_backends.py` | 15 tests, most of them with a pretend network. |
 
 ### How YOLOv8-seg finds particles
@@ -1086,16 +1086,15 @@ learn which ones make a particle.
 
 ### From masks to a label image
 
-`paint_masks` gives each mask a number. Two masks may overlap, but a pixel in a label image has one number,
+`segment` gives each mask a number. Two masks may overlap, but a pixel in a label image has one number,
 so the **more confident** particle gets it. The masks are painted from the least to the most confident, and
 later ones cover earlier ones.
 
 Three settings that matter:
 
-- `max_det=1000`. Ultralytics stops at 300 objects by default. One of our photos has 351 particles, and the
-  rest would be missing without any warning.
-- `retina_masks=True`. Masks in the size of the photo, not of the 640 pixel copy. We measure areas, so the
-  edge matters.
+- `MAX_PARTICLES = 1000`. The usual limit is 300 objects. One of our photos has 351 particles, and the rest would
+  be missing without any warning.
+- The masks are drawn in the size of the photo, not of the 640 pixel copy. We measure areas, so the edge matters.
 - `confidence=0.25`. The usual value. It was not adjusted on the validation photos.
 
 ### Why it was designed this way
@@ -1112,14 +1111,12 @@ one.
 **Mirrored photos as extra training material.** 102 photos are few. Mirroring them left-right and upside-down is
 honest extra variety here, because a powder has no "up". (For street photos, upside-down cars would hurt.)
 
-**PyTorch is optional.** It is over 1 GB. It isn't in `requirements.txt`, and `yolo.py` imports it only when a
-model is loaded. Without it the classical way works as before, and `YoloBackend.load()` says what to
-install.
+**PyTorch is only for training.** It is over 1 GB. At first it was also needed to use the network, so YOLO was an
+optional extra. Since 25 December it isn't (see that section).
 
 **A pretend network in the tests.** `YoloBackend` receives its model from outside, so a test can hand it a small
 fake that returns known masks. The tests then check *our* code (numbering, overlaps, 16-bit photos, nothing
-found) in milliseconds. One more test runs the real network, where it is installed; on GitHub Actions it is
-skipped.
+found) in milliseconds. One more test runs the real network.
 
 **The weights are in git.** 7 MB, and without them neither the app nor the next build could run YOLO. Other
 `.pt` files are still ignored.
@@ -1367,8 +1364,8 @@ used for video on Day 13.
 **What is left out is shown, not hidden.** If half of the particles are cut off, you should know that before you
 trust a result. The three numbers at the top always add up to everything that was found.
 
-**The app works without PyTorch.** If the YOLO packages are missing, choosing YOLO shows how to install them, and
-the classical method keeps working.
+**A missing package doesn't break the app.** If the network can't be loaded, choosing YOLO shows what to install, and
+the classical way still works.
 
 ### How the tests build confidence
 
@@ -1695,3 +1692,70 @@ and the example is drawn. Neural-network frames weren't run in the video page ei
 5. **What does it tell you when the D50 line becomes level?**
    That new frames bring the same distribution as before, so there are enough particles for D50. It says nothing about
    whether the particles are found correctly.
+
+---
+
+## 25 December — YOLO without PyTorch, so that it runs online
+
+### What was built
+
+The online app offered YOLO but couldn't run it: that needed Ultralytics and PyTorch, over 1 GB of packages, on a small
+free server. Now the same trained network runs with **ONNX Runtime**, a small package that only does the arithmetic of a
+finished network.
+
+**ONNX** is a file format for neural networks, a bit like PDF for documents: one program writes it, many can open it.
+Training still uses PyTorch. At the end, `scripts/train_yolo.py` saves the network as `.onnx`, and the app uses that file.
+
+### What our code does now
+
+Ultralytics did some work before and after the network. `particle_analyzer/yolo.py` does it now, in four steps:
+
+| Step | Where | What happens |
+|---|---|---|
+| 1. Prepare | `fit_photo` | Scale the longer side to 640 pixels. Add grey on both sides of the shorter one until it is a multiple of 32, because the network halves the photo five times (2 x 2 x 2 x 2 x 2 = 32). |
+| 2. Run | `segment` | The network returns thousands of candidates (box, confidence, 32 weights) and 32 basic shapes. Unsure candidates are dropped. |
+| 3. Remove doubles | `drop_duplicates` | Take the surest box, drop the ones that overlap it by more than half, repeat. This is non-maximum suppression. |
+| 4. Draw | `draw_mask` | Mix the 32 shapes with the weights of one particle. Above 0 is particle. Only the inside of its box counts. |
+
+Overlap means the shared area divided by the total area of both boxes ("intersection over union"). Two equal boxes have
+1, two that don't touch have 0.
+
+### Is it still the same network?
+
+Both versions ran on the 25 validation photos:
+
+| | PyTorch | ONNX Runtime |
+|---|---|---|
+| Particles found | 1870 | 1870 |
+| Time for all photos | 13.1 s | 5.8 s |
+| Pixels that differ | | 0.2% |
+
+The pixels that differ come from how the edges are scaled. Against the hand-drawn outlines it still finds 94.1% of the
+particles, and 87.5% of what it finds is correct (87.3% before). The typical size error is 2.6% (2.5%) and the typical
+count error 7.4% (6.1%). The README shows the new numbers; the tables of Day 9 are from the PyTorch version. The whole
+test program used about 280 MB of memory.
+
+**A mistake on the way:** the first version found 1963 particles instead of 1870. The overlap limit was 0.7, but the one
+used by Ultralytics here is 0.5, so 93 particles were counted twice. Comparing with the old version on real photos
+showed it at once. The pictures alone looked fine.
+
+### Known limits
+
+- Everything in Day 8 and 9 about the quality still holds: trained on bright metal powders, weaker on dark particles.
+- After training again, both files in `models/` must be committed, because the app uses the `.onnx` one.
+
+### Interview questions for YOLO without PyTorch
+1. **What is ONNX, and why did you use it?**
+   A common file format for trained networks. The app only has to run the network, not train it, so a small runtime
+   replaces over 1 GB of packages and it fits on a free server.
+2. **How did you check that the conversion was right?**
+   Ran both versions on the same 25 photos: the same 1870 particles, 0.2% of the pixels different, and the same share of
+   true particles found.
+3. **Why is grey added to the photo?**
+   The network halves the photo five times, so both sides must be multiples of 32. Stretching the photo instead would
+   change the shape of the particles.
+4. **What is non-maximum suppression?**
+   The network proposes the same particle several times. Keep the surest box, drop those that overlap it too much, and
+   repeat with what is left.
+5. **What happens if the overlap limit is too high or too low?**
+   Too high: particles are counted twice. Too low: two real particles that lie close together become one.

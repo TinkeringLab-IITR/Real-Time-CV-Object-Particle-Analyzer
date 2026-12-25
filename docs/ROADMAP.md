@@ -16,7 +16,7 @@ segment every particle → measure it in microns → plot the distribution → e
 | Part | Choice |
 |---|---|
 | Classical CV | OpenCV (thresholding, morphology, contours, watershed) |
-| Deep learning segmentation | Ultralytics YOLOv8-seg (pre-trained, optionally fine-tuned) |
+| Deep learning segmentation | YOLOv8-seg (fine-tuned with Ultralytics, run with ONNX Runtime) |
 | Numerics / stats | NumPy, pandas, SciPy |
 | Plots | Plotly |
 | App | Streamlit (deployed on Streamlit Community Cloud) |
@@ -51,7 +51,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 13 (24 Dec):** Video / webcam stream mode (frame sampling, running PSD)
 - [ ] **Day 14 (25 Dec):** Test on 5–10 diverse images (noisy, overlapping, low contrast); document limitations
 - [ ] **Day 15 (25 Dec):** Performance pass (image downscaling, caching), error handling
-- [x] **Day 16 (26 Dec):** Deploy to Streamlit Community Cloud. Done early, on 24 Dec: https://particle-size-analyzer.streamlit.app (classical method only; PyTorch is not installed online)
+- [x] **Day 16 (26 Dec):** Deploy to Streamlit Community Cloud. Done early, on 24 Dec: https://particle-size-analyzer.streamlit.app (both methods; YOLO runs with ONNX Runtime since 25 Dec)
 - [ ] **Day 17 (26 Dec):** README written as a client report: problem, method, validation, limitations
 - [ ] **Day 18 (27 Dec):** Walkthrough doc final pass + demo script
 - [ ] **Day 19 (28 Dec):** Buffer / final fixes (28–31 Dec)

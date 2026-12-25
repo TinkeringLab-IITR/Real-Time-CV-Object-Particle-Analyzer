@@ -52,7 +52,7 @@ On 25 real SEM photos that neither method had seen, against outlines drawn by ha
 | Method | Found | Correct | Size error | Count error | D50 error |
 |---|---|---|---|---|---|
 | Classical, settings tuned on the training photos | 51.9% | 56.5% | 5.0% | 36.6% | 34.1% |
-| YOLOv8-seg | 94.1% | 87.3% | 2.5% | 6.1% | 2.8% |
+| YOLOv8-seg | 94.1% | 87.5% | 2.6% | 7.4% | 2.8% |
 
 On synthetic images with dark particles, which the network never saw in training, it is the other way round:
 the classical way finds nearly all of them and YOLO only about half to two thirds. Many validation photos show
@@ -69,7 +69,7 @@ the same powders as the training photos, so expect less from YOLO on a new powde
 
 ## Tech stack
 
-Python · OpenCV · scikit-image · Ultralytics YOLOv8 · NumPy / pandas · Plotly · matplotlib · Streamlit
+Python · OpenCV · scikit-image · Ultralytics YOLOv8 (training) · ONNX Runtime · NumPy / pandas · Plotly · matplotlib · Streamlit
 
 ## Run it
 
@@ -88,7 +88,8 @@ python -m scripts.convert_coco data/powder-sem/train/_annotations.coco.json data
 python -m scripts.dataset_summary data/raw/powder-sem         # the real SEM powder photos
 ```
 
-The neural network needs extra packages (PyTorch, over 1 GB). The trained weights are in `models/`:
+The trained network is in `models/`, and running it needs nothing extra. Only training it again needs PyTorch (over
+1 GB):
 
 ```bash
 pip install -r requirements-yolo.txt
@@ -156,7 +157,7 @@ scripts/
 data/
   powder-sem/        # the real dataset, as exported (CC BY 4.0, see ATTRIBUTION.md)
 samples/             # example photo and video for the app
-models/              # the trained network (7 MB)
+models/              # the trained network: .onnx is used by the app, .pt is what training saved
 tests/               # pytest suite
 docs/
   ROADMAP.md         # day-by-day build plan
