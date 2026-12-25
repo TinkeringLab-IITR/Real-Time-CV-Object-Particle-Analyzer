@@ -39,17 +39,21 @@ class YoloUnavailable(RuntimeError):
 class YoloBackend:
     name = "YOLOv8-seg"
 
-    def __init__(self, network, confidence: float = 0.25):
+    def __init__(self, network, confidence: float = 0.25, dark_particles: bool = False):
         """`network` turns a prepared photo into the two raw outputs that `segment` describes.
         Use `YoloBackend.load()` to get one from a file.
 
         `confidence` is how sure the network must be, from 0 to 1. Lower finds more particles, and
         more things that aren't particles.
+
+        `dark_particles`: the network learned from bright particles on a dark background. With True
+        it gets the negative of the photo, in which dark particles are bright.
         """
         if not 0 < confidence < 1:
             raise ValueError("confidence must be between 0 and 1")
         self.network = network
         self.confidence = confidence
+        self.dark_particles = dark_particles
 
     @classmethod
     def load(cls, weights: Path | str = DEFAULT_WEIGHTS, confidence: float = 0.25) -> "YoloBackend":
@@ -69,6 +73,8 @@ class YoloBackend:
         """Label image: 0 is background, 1 is the first particle, and so on."""
         # The same conversion as in the classical way, so 16-bit and colour photos work here too.
         photo = to_grayscale(image)
+        if self.dark_particles:
+            photo = 255 - photo
         prepared, inside = fit_photo(photo)
         # The network expects a batch of photos with three colour channels and values from 0 to 1.
         pixels = np.repeat(prepared[None, None], 3, axis=1).astype(np.float32) / 255
@@ -152,6 +158,8 @@ def close_edge_gap(labels: np.ndarray, gap: int = EDGE_GAP) -> np.ndarray:
     Without this, a particle that is cut off by the edge looks whole, and is measured too small.
     """
     labels = labels.copy()
+    if min(labels.shape) <= gap:  # a strip so thin that it is nothing but edge
+        return labels
     # Each view shows the same array with another side on top, so one rule does all four sides.
     for side in (labels, labels[::-1], labels.T, labels.T[::-1]):
         border = side[:gap]

@@ -23,24 +23,29 @@ def load_yolo() -> YoloBackend:
 class Method:
     """What was chosen in the panel. Only plain values, so that Streamlit can use it as a cache key.
 
-    `preset` belongs to the classical way, `confidence` to the neural network.
+    `preset` belongs to the classical way, `confidence` and `dark_particles` to the neural network.
     """
 
     name: str
     preset: str = ""
     confidence: float = 0.0
+    dark_particles: bool = False
 
     def backend(self) -> Backend:
         """Raises YoloUnavailable if the neural network can't run here."""
         if self.name == ClassicalBackend.name:
             return CLASSICAL_PRESETS[self.preset]
-        return YoloBackend(load_yolo().network, self.confidence)
+        return YoloBackend(load_yolo().network, self.confidence, self.dark_particles)
 
     def describe(self) -> dict[str, str]:
         """For the report."""
         if self.name == ClassicalBackend.name:
             return {"Method": self.name, "Kind of photo": self.preset}
-        return {"Method": self.name, "Confidence": f"{self.confidence:.2f}"}
+        return {
+            "Method": self.name,
+            "Confidence": f"{self.confidence:.2f}",
+            "Particles": "darker than the background" if self.dark_particles else "bright",
+        }
 
 
 def choose_method() -> Method:
@@ -60,7 +65,12 @@ def choose_method() -> Method:
         0.05,
         help="Lower finds more, but also more that isn't there.",
     )
-    return Method(name, confidence=confidence)
+    dark_particles = st.sidebar.checkbox(
+        "The particles are darker than the background",
+        help="The network learned from bright particles. With this, it looks at the negative of "
+        "the photo. On our drawn test images it then finds about twice as many dark particles.",
+    )
+    return Method(name, confidence=confidence, dark_particles=dark_particles)
 
 
 def choose_min_diameter() -> int:

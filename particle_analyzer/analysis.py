@@ -6,6 +6,10 @@ import numpy as np
 
 from particle_analyzer.measurement import Measurement, measure_particles
 
+# Below this, one pixel more or less at the edge changes the size a lot. In scripts/stress_test.py,
+# particles of 8 pixels came out 6% too small.
+FEW_PIXELS = 10
+
 
 @dataclass(frozen=True)
 class Analysis:
@@ -31,3 +35,23 @@ def analyze(labels: np.ndarray, min_diameter: float = 0) -> Analysis:
         cut_off_count=found_count - len(whole),
         too_small_count=len(whole) - len(counted),
     )
+
+
+def size_warnings(analysis: Analysis, scale: float = 1.0) -> list[str]:
+    """Reasons not to trust the sizes, in words for the app. Usually there are none.
+
+    `scale` is how much the photo was shrunk to look for particles (see backends.working_scale).
+    """
+    measured = len(analysis.particles)
+    warnings = []
+    if measured and np.median(analysis.diameters) * scale < FEW_PIXELS:
+        warnings.append(
+            f"Most particles are less than {FEW_PIXELS} pixels wide, too few to measure them well. "
+            "Take the photo with more magnification, or crop it to a smaller part."
+        )
+    if analysis.cut_off_count > measured:
+        warnings.append(
+            "More particles are cut off by the edge than were measured. Large ones are cut off "
+            "more often, so the sizes come out too small. Take the photo with less magnification."
+        )
+    return warnings
