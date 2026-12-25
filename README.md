@@ -38,6 +38,9 @@ in labs working on crystallization, pharmaceuticals and materials science.
 - **Two ways to find particles:** the classical one above, and a neural network (YOLOv8-seg) trained further
   on those SEM photos. Both give the same kind of result, so everything after them stays the same
 
+- **Large photos:** up to 40 megapixels. A photo of 20 megapixels takes about 2 seconds instead of 10, with the same D50
+  to within 1%
+
 ![The app](docs/images/app.png)
 
 ![Measuring a video](docs/images/video.png)
@@ -55,11 +58,25 @@ On 25 real SEM photos that neither method had seen, against outlines drawn by ha
 | YOLOv8-seg | 94.1% | 87.5% | 2.6% | 7.4% | 2.8% |
 
 On synthetic images with dark particles, which the network never saw in training, it is the other way round:
-the classical way finds nearly all of them and YOLO only about half to two thirds. Many validation photos show
+the classical way finds nearly all of them and YOLO only about half to two thirds. For such photos, tick "The particles
+are darker than the background", and YOLO looks at the negative instead. Many validation photos show
 the same powders as the training photos, so expect less from YOLO on a new powder. Details:
 [Day 9 and Day 10 in the walkthrough](docs/WALKTHROUGH.md).
 
 ![The two methods on three validation photos](docs/images/backends.png)
+
+### Limits
+
+Tested on ten kinds of difficult photo (seven drawn, three real; table in Day 14 of [the walkthrough](docs/WALKTHROUGH.md)):
+
+- **Classical** copes with noise, weak contrast and uneven light, but cuts rough, shaded grains to pieces: on one real
+  photo of copper powder it found only 13%.
+- **YOLO** is good at such grains (80 to 100% found), but fails on photos that are very noisy, blurred or pale.
+- **Out of focus** means sizes that are too large (9% in the test), and the app can't tell.
+- **Particles under 10 pixels** are measured badly, and heavy overlaps hide 1 in 6 particles. For small ones the app
+  shows a warning.
+
+![Ten difficult photos](docs/images/stress.jpg)
 
 ### Splitting touching particles
 
@@ -86,6 +103,8 @@ python -m scripts.make_synthetic_dataset data/raw/synthetic   # a dataset in the
 python -m scripts.dataset_summary data/raw/synthetic          # what is in a dataset
 python -m scripts.convert_coco data/powder-sem/train/_annotations.coco.json data/raw/powder-sem --valid 0.2
 python -m scripts.dataset_summary data/raw/powder-sem         # the real SEM powder photos
+python -m scripts.stress_test data/raw/powder-sem             # ten kinds of difficult photo
+python -m scripts.measure_speed                               # time for small and large photos
 ```
 
 The trained network is in `models/`, and running it needs nothing extra. Only training it again needs PyTorch (over
@@ -153,6 +172,8 @@ scripts/
   tune_classical.py       # best classical settings for the SEM photos
   make_sample_video.py    # the example video, and its result against the truth
   compare_views.py        # how to recognise that two frames show the same particles
+  stress_test.py          # ten kinds of difficult photo
+  measure_speed.py        # time for small and large photos
   compare_backends.py     # classical against YOLO on real photos
 data/
   powder-sem/        # the real dataset, as exported (CC BY 4.0, see ATTRIBUTION.md)

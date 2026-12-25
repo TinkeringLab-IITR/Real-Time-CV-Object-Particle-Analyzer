@@ -1759,3 +1759,163 @@ showed it at once. The pictures alone looked fine.
    repeat with what is left.
 5. **What happens if the overlap limit is too high or too low?**
    Too high: particles are counted twice. Too low: two real particles that lie close together become one.
+
+---
+
+## Day 14 — Difficult photos: where the methods stop working
+
+### What was built
+
+- `scripts/stress_test.py`: ten kinds of difficult photo, each measured with both methods.
+- For YOLO, a tick box: **"The particles are darker than the background"**.
+- **Two warnings** in the app: when most particles are less than 10 pixels wide, and when more are cut off by the edge than
+  were measured.
+
+### The result
+
+"Found" is the share of the true particles, "correct" the share of the found ones that are real, and D50 the error of
+the middle size. Each drawn kind is five images, each real one a single photo.
+
+| What is difficult | Classical: found | correct | D50 | YOLO: found | correct | D50 |
+|---|---|---|---|---|---|---|
+| Nothing (for comparison) | 100% | 100% | -0.2% | 100% | 100% | +4.7% |
+| Very noisy | 100% | 100% | +0.1% | 2% | 100% | +81.6% |
+| Out of focus | 100% | 100% | +8.8% | 0% | - | - |
+| Hardly any contrast | 100% | 100% | +1.2% | 0% | - | - |
+| Dark on one side | 100% | 100% | -0.3% | 59% | 100% | +4.1% |
+| Overlapping a lot | 83% | 97% | +8.1% | 73% | 87% | +10.3% |
+| Needles | 100% | 98% | -0.3% | 98% | 100% | +6.4% |
+| Tiny, 8 pixels | 97% | 99% | -6.1% | 1% | 100% | - |
+| Real: AA_Cu_1250_14 | 13% | 4% | -78.4% | 80% | 92% | +2.1% |
+| Real: MW_FeMnAl_500_22-11 | 56% | 75% | +6.4% | 96% | 87% | -1.1% |
+| Real: S02_03_SE1_1000X24 | 54% | 30% | -76.1% | 100% | 87% | -0.3% |
+
+![Ten difficult photos](images/stress.jpg)
+
+**What this means**
+
+- **The two methods fail in opposite places.** The classical way needs particles that are evenly dark or bright. Noise, weak
+  contrast and uneven light don't disturb it. Real powder grains with bright and dark sides do: it cuts them to pieces.
+- **YOLO** knows such grains. It fails on photos that look different from its training photos: noisy, blurred, pale.
+- **A blurred photo gives sizes that are too large**, 9% here, although every particle is found. The picture looks fine, so
+  this is easy to miss.
+- **100% in the drawn images is not a promise for real photos.** The classical way was built and tested on such drawings.
+
+### Why it is done this way
+
+**One difficulty at a time.** If a photo is noisy *and* blurred, one can't tell which of the two caused the mistake.
+
+**Where the real photos come from.** They are the 1st, 9th and 17th of the 25 validation photos. Choosing them by eye would
+make it easy to pick the ones that look good. Neither method has seen them.
+
+**The tick box.** The network learned from bright powder on a dark background. With the tick it gets the negative of
+the photo. In the drawn images without any difficulty, it then finds 100% of the particles instead of 47%.
+
+**Why doesn't the app find that out by itself?** There is code for it (`has_dark_particles`), and it was tried on the 25
+validation photos. It was wrong on 8 of them, probably because grains fill most of the picture there. A wrong guess is
+expensive: on the negatives of all 25 photos, YOLO's F1 score fell from 0.91 to 0.71. So a person decides.
+
+### How the tests build confidence
+
+- `test_analysis.py` (6): the two warnings, and no warning when everything is fine.
+- `test_stress_test.py` (3): an easy image gives a good result, and a method that finds nothing gets dashes, not numbers.
+- `test_app.py` (2 new): the tick box finds more dark particles, and tiny ones give the warning.
+
+### Known limits
+
+- The seven drawn difficulties are simple versions of real ones. No photo came from a user's own microscope.
+- The app doesn't notice blur or strong noise. Look at the outlines before you trust the numbers.
+
+### Interview questions for Day 14
+1. **When would you use which method?**
+   Classical for evenly dark or bright particles on a plain background, also with noise. YOLO for SEM photos of powder,
+   like the ones it was trained on.
+2. **Why did YOLO fail on noisy images that look easy to us?**
+   It learned from clean SEM photos. A network is only reliable on pictures like its training pictures. Training with noisy
+   and blurred copies ("augmentation") would help.
+3. **Why does blur make particles larger?**
+   The edge becomes a wide slope from dark to bright, and the noise filter and the cut-off then place the outline a
+   little too far outside.
+4. **What is the danger of testing only on synthetic images?**
+   They contain only the difficulties we thought of. On the real photo with rough copper grains, the classical way fell from
+   100% to 13%.
+5. **Why is a warning better than a corrected number?**
+   We know that sizes below 10 pixels are uncertain, but not by how much in this photo. A correction would only look exact.
+
+---
+
+## Day 15 — Large photos: faster, and without filling the memory
+
+### What was built
+
+- Particles are looked for in a copy with at most 2048 pixels on the longer side. The results are still in the pixels of
+  the original photo.
+- The app remembers the finished measurement. Changing the scale or the weighting no longer measures again.
+- Files with more than 40 megapixels are refused before they are unpacked.
+- YOLO crashed on photos less than 3 pixels high or wide. That is fixed.
+
+### The result
+
+| Photo | Method | Original size | Shrunk | Particles | D50 changes by |
+|---|---|---|---|---|---|
+| 1280 x 960 | Classical | 0.4 s | 0.3 s | 70 / 70 | 0.0% |
+| 1280 x 960 | YOLOv8-seg | 0.3 s | 0.3 s | 68 / 68 | 0.0% |
+| 2592 x 1944 | Classical | 1.4 s | 0.9 s | 70 / 70 | +0.1% |
+| 2592 x 1944 | YOLOv8-seg | 0.6 s | 0.5 s | 68 / 69 | -0.1% |
+| 5184 x 3888 | Classical | 9.9 s | 1.7 s | 70 / 70 | 0.0% |
+| 5184 x 3888 | YOLOv8-seg | 2.4 s | 0.8 s | 68 / 69 | -0.7% |
+
+From `scripts/measure_speed.py`, on the computer where this was built (2 processor cores). The free server may be slower.
+Photos up to 2048 pixels aren't shrunk, so the first two rows only show how much the timing varies.
+
+The memory matters even more: for the largest photo, the classical method needed 1.1 GB on top of the photo itself. The
+shrunken copy needs so little that it didn't raise the highest use of the test program at all.
+
+### How each part works
+
+- **`segment_photo`** in `backends.py` shrinks the photo, lets either method find the particles, and enlarges the label image to the
+  original size. The rest of the app doesn't notice.
+  - Shrinking uses `INTER_AREA`, the average of all the pixels that become one. That also removes noise.
+  - Enlarging uses `INTER_NEAREST`, which only copies. An average of particle 1 and particle 3 would be particle 2.
+- **`measure`** in `ui/photo_page.py` holds the slow part of the page and is cached.
+- **`_pixel_count`** in `images.py` reads only the width and height at the start of the file.
+- **`draw_overlay`** draws large photos smaller as well, because a screen can't show 5000 pixels.
+
+### Why it is done this way
+
+**Why not simply make the photo smaller at the start?** Then "0.5 µm per pixel", as written by the microscope, would no longer
+be true. The user would have to know about the shrinking.
+
+**What does it cost?** Very small particles. In a photo 5184 pixels wide, a particle of 20 pixels has only 8 in the copy. The
+new warning from Day 14 takes the shrinking into account.
+
+**`cache_resource` and not `cache_data`.** `cache_data` makes a copy for every click, to be safe. For large photos that costs
+time and memory. In return, nobody may change the saved result, and no code does.
+
+**Why refuse 40 megapixels?** A PNG of one colour is tiny as a file and gigantic when it is unpacked. The test makes a
+picture of 20,000 x 20,000 pixels in a file of less than 1 MB. This trick is called a decompression bomb, and a server with
+little memory would go down.
+
+### How the tests build confidence
+
+- `test_backends.py` (29 new): a large photo gives the right particles in its original size, and photos of 1 x 1, 2 x 3 or
+  2 x 5000 pixels don't crash any method.
+- `test_images.py` (2 new): two gigantic pictures are refused. `test_overlay.py` (1 new): the smaller picture has its outlines
+  in the right place.
+- In a real browser, a photo of 20 megapixels: 4 seconds from choosing the file to the result, and 0.3 seconds for the next
+  click.
+
+**Not checked:** the online app with a large photo.
+
+### Interview questions for Day 15
+1. **What was slow, and how did you find out?**
+   Measuring first: finding the particles took 9 of 10 seconds for a large photo. Measuring and drawing took half a second.
+2. **Does shrinking change the results?**
+   The same particles were found, and D50 changed by less than 1%. Only particles of a few pixels suffer, and then there
+   is a warning.
+3. **Why must a label image be enlarged with "nearest"?**
+   Its numbers are names, not brightness. An average of two names is the name of something else.
+4. **What is a cache, and what is its danger?**
+   Saved answers for the same question. They use memory, so only the last three are kept, for at most an hour.
+5. **What is a decompression bomb?**
+   A small file that becomes gigantic when it is unpacked. The size is read from the start of the file and checked first.
