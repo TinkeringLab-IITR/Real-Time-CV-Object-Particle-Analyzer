@@ -1,0 +1,19 @@
+# Python & Streamlit
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+tfenv/
+.streamlit/secrets.toml
+
+# Datasets, zips & Colab scratch
+content/
+*.zip
+*.tar*
+runs/
+*.cache
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
