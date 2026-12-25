@@ -51,3 +51,30 @@ git tag m2 && git push -u origin main --tags
 ```
 
 `pytest` passes after every Stage 2 commit (50 tests from commit 2 on).
+
+---
+
+# Stage 3 commit plan (thresholding / segmentation)
+
+Run from the repo root on top of the Stage 2 commits (tag `m2`). Small steps: each commit adds one idea, and `pytest` passes after every one.
+
+| # | Files | Commit message |
+|---|---|---|
+| 1 | `src/psa/segment.py` | `feat(segment): threshold() with otsu, triangle, adaptive and manual methods and an invert flag` |
+| 2 | `tests/test_segment.py` | `test(segment): output contract, OpenCV agreement, worked examples, uneven and sparse images` |
+| 3 | `docs/stage3_concepts.md` | `docs: stage 3 concept notes (masks, Otsu maths, triangle, adaptive, failure cases)` |
+| 4 | `notebooks/03_threshold.ipynb` | `docs(notebook): 03 thresholding with method grid, histograms and threshold lines` |
+| 5 | `docs/commit_plan.md`, `README.md`, `src/psa/__init__.py`, `pyproject.toml` | `docs: README for stage 3 and version 0.3.0` |
+
+```bash
+git add src/psa/segment.py && git commit -m "feat(segment): threshold() with otsu, triangle, adaptive and manual methods and an invert flag"
+git add tests/test_segment.py && git commit -m "test(segment): output contract, OpenCV agreement, worked examples, uneven and sparse images"
+git add docs/stage3_concepts.md && git commit -m "docs: stage 3 concept notes (masks, Otsu maths, triangle, adaptive, failure cases)"
+git add notebooks/03_threshold.ipynb && git commit -m "docs(notebook): 03 thresholding with method grid, histograms and threshold lines"
+git add docs/commit_plan.md README.md src/psa/__init__.py pyproject.toml && git commit -m "docs: README for stage 3 and version 0.3.0"
+git tag m3 && git push -u origin main --tags
+```
+
+`pytest` passes after every Stage 3 commit (84 tests from commit 2 on; commit 1 adds code with no new tests, so the 50 earlier tests still pass).
+
+**Using the GitHub web editor instead of git:** do the same five steps in the same order. For each row, open the folder on github.com, choose *Add file → Upload files* (or *Create new file* and paste), add only that row's files, and paste the commit message into the *Commit changes* box. For the tag, use *Releases → Draft a new release → Choose a tag → type `m3` → Create new tag*.

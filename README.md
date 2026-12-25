@@ -1,111 +1,97 @@
-Real-Time Computer Vision Object & Particle Size Analyzer
-- Aditya Ranjan (25117012)
-About the Project
+# Particle Size Analyzer (psa)
 
-Measuring particle sizes is an important part of many industrial and laboratory processes. These include crystallization, pharmaceutical manufacturing and materials science. However, doing this manually can take a lot of time, especially when dealing with large numbers of particles or images where particles overlap.
+> Measure the size of particles, grains, cells or droplets in microscope and camera images, from a photo or a live webcam, with plain Python and OpenCV.
 
-The goal of this project is to create a computer vision tool that can analyse microscopic and optical images. It will identify individual particles, including those that are touching or overlapping, measure their dimensions and generate particle-size distribution graphs.
+![status](https://img.shields.io/badge/stage-3%20of%20N-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
-I also want to extend the system to work with videos and live streams so that users can analyse particles and view the results through an interactive dashboard.
+## Use cases
 
-What I Plan to Build
+- **Materials lab:** grain or powder size distribution from an optical microscope image.
+- **Biology:** counting and sizing cells or nuclei in fluorescence images.
+- **Food and pharma QC:** checking droplet, bubble or pill size against a spec.
+- **Classroom / tinkering:** live webcam measurement of coins, beads or seeds with a reference object for scale.
 
-The application will include the following features:
+## Planned features
 
-Image and Video Input: Users can upload microscopic or optical images and explore video stream processing.
+- [x] Load colour, grayscale and 16-bit images safely (`psa.io`)
+- [x] Synthetic particle images with known ground truth (`psa.synthetic`)
+- [x] Pre-processing: denoise, background correction, contrast (CLAHE) in one configurable chain (`psa.preprocess`)
+- [x] Thresholding into a binary mask: Otsu, triangle, adaptive, manual, one `invert` flag for dark particles (`psa.segment`)
+- [ ] Mask clean-up (morphology, size filter) and watershed for touching particles
+- [ ] Measurement: area, equivalent diameter, Feret diameter, circularity
+- [ ] Pixel-to-micron calibration (scale bar or known reference object)
+- [ ] Size distribution histogram, D10 / D50 / D90, CSV export
+- [ ] Real-time mode with webcam overlay
+- [ ] Simple web UI (Streamlit or Gradio)
 
-Particle Detection: The system will identify and count individual particles in an image.
+## Project layout
 
-Instance Segmentation: It will separate individual particles, including those that are touching or overlapping.
+```
+particle-size-analyzer/
+├── src/psa/            # the importable package
+│   ├── __init__.py
+│   ├── io.py           # load_image, to_rgb, image_info
+│   ├── synthetic.py    # random-circle images with ground truth, degrade()
+│   ├── preprocess.py   # to_gray, denoise, enhance_contrast, correct_background, preprocess
+│   └── segment.py      # threshold, fill_holes, clear_border, guess_invert, mask_iou
+├── scripts/
+│   └── make_samples.py # fills data/samples/
+├── tests/              # pytest tests
+├── notebooks/          # Colab notebooks, one per stage
+├── data/samples/       # sample images (generated, not committed)
+└── docs/               # notes
+```
 
-Size Measurement: It will calculate properties such as area, equivalent diameter and aspect ratio for each particle.
+## How to run in Colab
 
-Image Calibration: It will convert pixel measurements into real-world units such as microns using a known scale in the image.
+1. Open a new notebook at <https://colab.research.google.com> (or open `notebooks/01_loading.ipynb` with *File → Open notebook → GitHub*).
+2. In the first cell, clone and install the package:
 
-Particle Size Distribution: It will generate histograms and cumulative curves to show the distribution of particle sizes.
+   ```python
+   !git clone https://github.com/<your-username>/particle-size-analyzer.git
+   %cd particle-size-analyzer
+   !pip install -q -e .
+   ```
 
-Interactive Dashboard: Users will be able to view segmented images, measurements and statistical results in one place.
+3. Make the sample images and try the loader:
 
-Data Export: Users will be able to download particle measurements and analysis results as CSV files.
+   ```python
+   !python scripts/make_samples.py
+   from psa.io import load_image, image_info, to_rgb
+   img = load_image("data/samples/synthetic_circles.png")
+   print(image_info(img))
+   ```
 
-Proposed Technical Approach
+4. Clean it up for segmentation (Stage 2):
 
-I will start with basic image-processing methods and gradually explore more advanced segmentation techniques.
+   ```python
+   from psa.preprocess import preprocess, DEFAULT_CONFIG
+   clean = preprocess(img)   # gray -> median -> rolling-ball background -> CLAHE
+   clean = preprocess(img, {"gray": True, "denoise": {"method": "gaussian", "ksize": 5},
+                            "background": {"kernel_size": 151}})   # your own settings
+   ```
 
-1. Image Processing with OpenCV
+5. Threshold it into a binary mask (Stage 3):
 
-I will work on grayscale conversion and image preprocessing to improve image quality. I will also explore thresholding and morphological operations to identify particles. Contour detection will be used to find particle boundaries and extract basic properties.
+   ```python
+   from psa.segment import threshold, fill_holes, clear_border
+   mask, t = threshold(clean)                         # Otsu; mask is uint8 0/255, t the threshold
+   mask, t = threshold(clean, "triangle")             # few particles, skewed histogram
+   mask, _ = threshold(clean, "adaptive", block_size=101, C=10)   # uneven lighting
+   mask, t = threshold(clean, invert=True)            # dark particles on a light background
+   mask = clear_border(fill_holes(mask))              # fill ring-shaped particles, drop edge-cut ones
+   ```
 
-2. Particle Segmentation
+## How to run locally
 
-Separating particles that are touching or overlapping is one of the main challenges of this project.
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip install -e .
+python scripts/make_samples.py
+pytest
+```
 
-I plan to explore two approaches:
+## Licence
 
-OpenCV-based segmentation using techniques such as watershed.
-
-YOLOv8 instance segmentation using the Ultralytics library.
-
-I want to test both approaches and understand which works better for different types of particle images.
-
-3. Particle Size Analysis
-
-Once individual particles have been segmented I will calculate their area and perimeter along with equivalent circular diameter and aspect ratio.
-
-I will also explore converting pixel measurements into microns using image calibration.
-
-These measurements will be used to generate particle-size distribution graphs and other statistical summaries.
-
-4. Interactive Dashboard
-
-I plan to build a user interface using Streamlit where users can upload images or videos and view the analysis results.
-
-The dashboard will display the original and segmented images along with individual particle measurements. It will also show the total particle count and summary statistics.
-
-Users will be able to explore particle-size distribution histograms and cumulative curves and download the results as CSV files.
-
-Tools and Technologies
-
-Programming: Python
-
-Image Processing: OpenCV
-
-Instance Segmentation: YOLOv8-seg (Ultralytics)
-
-Numerical Computation: NumPy
-
-Data Analysis: Pandas
-
-Visualization: Matplotlib and Plotly
-
-Dashboard: Streamlit
-
-Development Approach
-
-I will build the application gradually. I will first focus on getting the basic image-processing and particle-detection pipeline working. Once that is in place I will work on improving segmentation for overlapping particles and implementing particle-size measurements.
-
-After that I will add image calibration and integrate the different components into an interactive dashboard.
-
-Video processing performance improvements and deployment will be explored as the application develops.
-
-I also plan to test the system on different sample images including images with noise irregularly shaped particles and overlapping objects. This will help me understand how well the system performs and where it might struggle.
-
-Expected Deliverables
-
-A modular Python pipeline for detecting segmenting and measuring particles.
-
-An interactive Streamlit dashboard for visualizing particle-analysis results.
-
-Particle-size distribution graphs and CSV export functionality.
-
-A GitHub repository containing the implementation and documentation.
-
-A short demonstration video showing the application in action.
-
-Current Status
-
-The project is currently in the planning and initial development stage. I will begin with image preprocessing and basic particle detection.
-
-License
-
-This project is licensed under the GNU General Public License v3.0 (GPL-3.0) as specified in the repository.
+Code: MIT (see `LICENSE`). Sample images: see `data/samples/SOURCES.md` after running `scripts/make_samples.py`.
