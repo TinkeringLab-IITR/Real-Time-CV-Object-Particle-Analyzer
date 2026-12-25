@@ -1,0 +1,9 @@
+.venv/
+data/
+runs/
+models/*.pt
+__pycache__/
+.ipynb_checkpoints/
+sample_images/
+results/val_failures/
+.pytest_cache/
