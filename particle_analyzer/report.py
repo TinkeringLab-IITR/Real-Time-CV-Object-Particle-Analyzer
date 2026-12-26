@@ -19,7 +19,9 @@ from matplotlib.ticker import FuncFormatter, NullFormatter
 
 from particle_analyzer.charts import BLUE, GRID, SHARE_OF, bin_count, size_text
 from particle_analyzer.distribution import (
+    ENOUGH_FOR_VOLUME_D90,
     FEW_PARTICLES,
+    VOLUME_D90_NOTE,
     Weighting,
     cumulative_curve,
     histogram,
@@ -80,9 +82,11 @@ def _draw_page(report: Report) -> Figure:
     _add_table(figure, report)
     _add_settings(figure, report)
     note = UNCERTAINTY_NOTE
+    if len(report.sizes) < ENOUGH_FOR_VOLUME_D90:
+        note = f"{note} {VOLUME_D90_NOTE}"
     if len(report.sizes) < FEW_PARTICLES:
         note = f"Only {len(report.sizes)} particles: measure more of the same sample. {note}"
-    _write(figure, LEFT, 0.07, textwrap.fill(note, 118), size=7.5, color=GRAY)
+    _write(figure, LEFT, 0.082, textwrap.fill(note, 118), size=7.5, color=GRAY)
     _write(figure, LEFT, 0.028, "Made with Particle Size Analyzer", size=7.5, color=GRAY)
     return figure
 

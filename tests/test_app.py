@@ -157,6 +157,15 @@ def test_volume_gives_larger_sizes_than_number(app):
     assert number_in(metric(app, "D50")) > by_number
 
 
+def test_the_volume_d90_gets_a_note(app):
+    def notes():
+        return [caption.value for caption in app.caption if "volume D90" in caption.value]
+
+    assert not notes()  # weighed by number, the ± is right
+    widget(app.radio, "Weigh by").set_value("volume").run()
+    assert len(notes()) == 1
+
+
 def test_few_particles_are_a_warning(app):
     upload(app, make_image(SyntheticSettings(particle_count=12), seed=3).image)
     assert "Only 12 particles" in app.warning[0].value

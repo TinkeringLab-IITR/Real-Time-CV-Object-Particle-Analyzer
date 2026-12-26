@@ -75,6 +75,12 @@ def test_few_particles_are_mentioned(report):
     assert "Only" not in read(make_pdf(report))[1]
 
 
+def test_the_volume_d90_gets_a_note_until_there_are_enough_particles(report):
+    assert "volumeD90islesscertain" in read(make_pdf(report))[1]
+    many = np.resize(SIZES, 1000)
+    assert "volumeD90islesscertain" not in read(make_pdf(replace(report, sizes=many)))[1]
+
+
 @pytest.mark.parametrize("sizes", [[20.0], [5.0, 5.0], [0.001, 0.002], [1.0, 5000.0]])
 def test_unusual_sizes(report, sizes):
     assert len(read(make_pdf(replace(report, sizes=np.array(sizes))))[0].pages) == 1

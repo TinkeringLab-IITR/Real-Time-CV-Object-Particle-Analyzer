@@ -24,6 +24,14 @@ Weighting = Literal["number", "volume"]
 
 FEW_PARTICLES = 30  # with fewer, D10 and D90 rest on two or three particles
 
+# With fewer, the ± of the volume D90 is too small (scripts/validate_sizes.py). A few large
+# particles decide it, and the bootstrap can't know about large ones that were never photographed.
+ENOUGH_FOR_VOLUME_D90 = 1000
+VOLUME_D90_NOTE = (
+    f"With fewer than {ENOUGH_FOR_VOLUME_D90:,} particles, the volume D90 is less certain than its "
+    "± says, because a few large particles decide it."
+)
+
 
 def particle_weights(diameters: np.ndarray, weighting: Weighting = "number") -> np.ndarray:
     """How much each particle counts."""

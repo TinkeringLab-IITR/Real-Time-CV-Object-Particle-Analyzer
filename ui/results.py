@@ -14,7 +14,9 @@ from particle_analyzer.analysis import Analysis
 from particle_analyzer.calibration import Calibration
 from particle_analyzer.charts import distribution_figure, size_text
 from particle_analyzer.distribution import (
+    ENOUGH_FOR_VOLUME_D90,
     FEW_PARTICLES,
+    VOLUME_D90_NOTE,
     Uncertainty,
     Weighting,
     percentile_uncertainty,
@@ -80,6 +82,8 @@ def show_distribution(sizes: np.ndarray, calibration: Calibration | None) -> Wei
         f"± {size_text(d50.sampling, 2)} {unit}, and the scale ± {size_text(d50.scale, 2)} {unit}. "
         "Particles that were missed or outlined wrongly are not included, so check the picture."
     )
+    if weighting == "volume" and summary.count < ENOUGH_FOR_VOLUME_D90:
+        st.caption(VOLUME_D90_NOTE)
     if summary.count < FEW_PARTICLES:
         st.warning(f"Only {summary.count} particles. Measure more photos of the same sample.")
     return weighting
