@@ -52,7 +52,7 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 14 (25 Dec):** Test on 5–10 diverse images (noisy, overlapping, low contrast); document limitations. Ten kinds: seven drawn, three real SEM photos
 - [x] **Day 15 (25 Dec):** Performance pass (image downscaling, caching), error handling
 - [x] **Day 16 (26 Dec):** Deploy to Streamlit Community Cloud. Done early, on 24 Dec: https://particle-size-analyzer.streamlit.app (both methods; YOLO runs with ONNX Runtime since 25 Dec)
-- [ ] **Day 17 (26 Dec):** README written as a client report: problem, method, validation, limitations
+- [x] **Day 17 (26 Dec):** README written as a client report: problem, method, validation, limitations. With two new checks: D10/D50/D90 on real photos, and whether the ± is honest
 - [ ] **Day 18 (27 Dec):** Walkthrough doc final pass + demo script
 - [ ] **Day 19 (28 Dec):** Buffer / final fixes (28–31 Dec)
 - [ ] **Day 20 (3 Jan):** Record 2-minute demo video; submit before the 4 Jan deadline

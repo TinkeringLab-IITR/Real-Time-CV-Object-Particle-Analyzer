@@ -687,7 +687,8 @@ read from a 200 px bar.
 | volume | D90 | 33.50 µm | 33.54 µm | 2.77 | 0.24 | +0.1% |
 | volume | span | 0.942 | 0.944 | | | +0.2% |
 
-Every error is well inside the uncertainty we report, which is what an honest ± should do. Two more
+Every error is well inside the uncertainty we report, which is what an honest ± should do. (One lucky sample proves
+little. Day 17 repeats this 400 times, and finds that the ± of the volume D90 is too small.) Two more
 things to notice: the sampling error is larger than the scale error here, and the volume D90 is the
 least certain number, because it is decided by the few largest particles.
 
@@ -1919,3 +1920,123 @@ little memory would go down.
    Saved answers for the same question. They use memory, so only the last three are kept, for at most an hour.
 5. **What is a decompression bomb?**
    A small file that becomes gigantic when it is unpacked. The size is read from the start of the file and checked first.
+
+---
+
+## Day 17 — The README as a report, and two checks that were missing
+
+### What was built
+
+- **The README** is now a report to a lab: summary, problem, method, validation, limitations, and how to get a good result.
+- **`scripts/validate_sizes.py`** answers two questions such a lab would ask, and which no earlier day had answered.
+- **A note in the app and in the PDF:** below 1,000 particles, the volume D90 is less certain than its ± says.
+
+### Question 1: are D10 and D90 right on real photos?
+
+Day 9 only compared D50. Now all three D values, on the same 25 validation photos, by number and by volume. "Middle" is the
+median with its sign: far from zero, it means that the method is always wrong in the same direction.
+
+| Method | Weighting | Value | Typical error | Middle | Worst photo | Within 10% |
+|---|---|---|---|---|---|---|
+| Classical, tuned | number | D10 | 55.2% | -55.2% | -85.7% | 4 of 25 |
+| Classical, tuned | number | D50 | 34.1% | -34.1% | -90.1% | 6 of 25 |
+| Classical, tuned | number | D90 | 20.6% | -14.0% | -83.9% | 6 of 25 |
+| Classical, tuned | volume | D10 | 20.7% | -15.2% | -43.8% | 5 of 25 |
+| Classical, tuned | volume | D50 | 15.7% | -8.0% | +76.7% | 7 of 25 |
+| Classical, tuned | volume | D90 | 14.9% | -4.3% | +92.9% | 8 of 25 |
+| YOLOv8-seg | number | D10 | 9.2% | -3.5% | -75.6% | 14 of 25 |
+| YOLOv8-seg | number | D50 | 2.8% | +0.2% | -47.6% | 21 of 25 |
+| YOLOv8-seg | number | D90 | 1.6% | -0.9% | -24.0% | 23 of 25 |
+| YOLOv8-seg | volume | D10 | 2.3% | +0.6% | +32.4% | 22 of 25 |
+| YOLOv8-seg | volume | D50 | 3.0% | +0.6% | -13.6% | 23 of 25 |
+| YOLOv8-seg | volume | D90 | 1.2% | +0.5% | +8.2% | 25 of 25 |
+
+![D50 by hand and measured](images/validation.png)
+
+**What this means**
+
+- **The classical way gives sizes that are too small.** It cuts grains to pieces, and pieces are small. The middle error shows
+  the direction, which "typical error" hides.
+- **YOLO has no such direction**, but its D10 by number is weak. Only the smallest particles decide it, so a few that are
+  missed or invented are enough.
+- **By volume, YOLO's D10 is much better** (2.3% against 9.2%): there a small particle hardly counts.
+- **The worst photo for D50 (-48%) has 4 whole particles.** One particle measured as 176 instead of 280 pixels is enough to
+  move the middle. With so few, a D50 means little, whatever the method.
+
+### Question 2: is the ± honest?
+
+"±0.6 µm" is a promise: about 68% of the time, the truth lies inside. A single sample can't test a promise like that. So:
+
+1. Invent a powder whose D values are known (read from a million sizes).
+2. Draw a small sample from it, and calculate the D value and its ± as the app does.
+3. Is the truth within the ±? Repeat 400 times, and count.
+
+This is called the **coverage**. Within ± / within 2 x ±, which should be 68% / 95%:
+
+| Particles | number D10 | number D50 | number D90 | volume D10 | volume D50 | volume D90 |
+|---|---|---|---|---|---|---|
+| 30 | 65% / 92% | 67% / 94% | 65% / 89% | 64% / 92% | 61% / 88% | **31% / 48%** |
+| 100 | 63% / 90% | 66% / 92% | 68% / 93% | 67% / 93% | 69% / 92% | **46% / 74%** |
+| 400 | 71% / 95% | 65% / 94% | 66% / 93% | 70% / 94% | 64% / 94% | **59% / 86%** |
+
+With 400 repeats, these shares are themselves uncertain by about 2 percentage points.
+
+**Five of the six are fine. The volume D90 is not.** A particle twice as wide has eight times the volume, so a few of the
+largest decide this value. In a small sample they are often missing. The **bootstrap** only draws again from the particles it
+has, so it can't know about large ones that were never photographed. With 30 particles the volume D90 came out too low
+in 77% of the samples, by 14% in the middle one.
+
+### What was done about it
+
+`distribution.py` has the limit `ENOUGH_FOR_VOLUME_D90 = 1000` and the sentence `VOLUME_D90_NOTE`. `ui/results.py` shows it when
+"volume" is chosen, `report.py` prints it on the PDF, which always has both columns. At 1,000 particles, a test with 200
+samples gave 70% and 90%: close to right, not perfect.
+
+**Why a note and not a larger ±?** How much larger depends on the shape of the distribution, which is unknown for a real
+powder. A correction made for our invented powder would only look exact. More particles are the real cure.
+
+### How the script works
+
+- **`d_value_errors`** gets pairs of size lists (found, by hand), and returns one error per photo.
+- **`coverage`** does the 400 repeats and returns the two shares.
+- **`_draw_agreement`** draws one panel. Both axes are logarithmic, so that 10% is equally wide for small and large particles.
+  That is why the grey band looks like a straight strip.
+
+It uses `percentile_uncertainty` itself, not a copy. If somebody changes the ±, this check tests the new one.
+
+### Why the README is written this way
+
+- **The answers come first.** Many readers stop after the summary, so the weak points are in it too.
+- **Limitations have three groups:** the photo, the evidence, the method. "Only tested on metal powder" isn't a fault of the
+  program, but the lab has to know it.
+- **Every number names its script.** All of them were run again for this page, and gave the same results as before.
+- **The "15 to 30 minutes" by hand** is marked as an estimate from the proposal, because nobody timed it.
+
+### How the tests build confidence
+
+- `test_validate_sizes.py` (5): errors with their sign, photos without particles, the known D values against the Hatch–Choate
+  formula of Day 6, and the coverage of the number D50 (honest) and the volume D90 (not).
+- `test_app.py` and `test_report.py` (1 new each): the note appears when it should, and only then.
+
+### Known limits
+
+- The invented powder is log-normal with one spread. With a wider spread, expect the volume D90 to be worse.
+- Coverage only tests the sampling part of the ±, not the scale and not the finding of particles.
+- 25 photos are few, and many show the same powders as the training photos.
+
+### Interview questions for Day 17
+1. **How do you test whether an uncertainty is right?**
+   Take many samples from something whose true value is known, and count how often the truth lies within the ±. For one
+   standard deviation it should be about 68%.
+2. **Why is the ± of the volume D90 too small?**
+   A few of the largest particles decide it, and a small sample often has none of them. The bootstrap only reuses
+   particles that were measured, so it can't notice that something is missing.
+3. **Your typical error is 34%. What does the sign add?**
+   The direction. The classical way is mostly too low, because it cuts grains to pieces. An error that always goes the
+   same way doesn't average out with more photos.
+4. **Would you call the tool validated?**
+   For the arithmetic, yes. For SEM photos of metal powder, well supported by 25 photos. For other samples, no: it was never
+   compared there, nor with laser diffraction.
+5. **Why does a report need a limitations section?**
+   So that the reader knows when not to use the result. Without it, somebody will use the tool on photos it was never
+   tested on, and trust the numbers.
