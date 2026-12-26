@@ -1,0 +1,44 @@
+import io
+
+import cv2
+import numpy as np
+import pytest
+from PIL import Image
+
+from particle_analyzer.images import read_photo
+
+GRADIENT = np.tile(np.arange(0, 200, 2, dtype=np.uint8), (50, 1))
+
+
+def encode(image, extension=".png"):
+    return cv2.imencode(extension, image)[1].tobytes()
+
+
+@pytest.mark.parametrize("extension", [".png", ".tiff", ".bmp"])
+def test_grey_photo_comes_back_unchanged(extension):
+    assert np.array_equal(read_photo(encode(GRADIENT, extension)), GRADIENT)
+
+
+def test_colour_photo_becomes_grey():
+    assert read_photo(encode(cv2.merge([GRADIENT] * 3))).shape == GRADIENT.shape
+
+
+def test_a_dim_16_bit_photo_uses_the_full_range():
+    photo = read_photo(encode(GRADIENT.astype(np.uint16) * 10))
+    assert photo.dtype == np.uint8
+    assert (photo.min(), photo.max()) == (0, 255)
+
+
+@pytest.mark.parametrize("data", [b"", b"this is a text file", encode(GRADIENT)[:20]])
+def test_other_files_get_a_readable_message(data):
+    with pytest.raises(ValueError, match="can't be read as a photo"):
+        read_photo(data)
+
+
+@pytest.mark.parametrize("side", [7000, 20_000])  # above our limit, and above Pillow's own as well
+def test_a_small_file_with_a_gigantic_picture_is_refused(side):
+    file = io.BytesIO()
+    Image.new("1", (side, side)).save(file, "PNG")
+    assert len(file.getvalue()) < 1_000_000
+    with pytest.raises(ValueError, match="limit is 40 megapixels"):
+        read_photo(file.getvalue())

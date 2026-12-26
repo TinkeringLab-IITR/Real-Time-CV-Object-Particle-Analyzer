@@ -1,0 +1,4 @@
+# Only for training the network (scripts/train_yolo.py). Large: brings in PyTorch.
+-r requirements.txt
+ultralytics>=8.4
+onnx>=1.16
