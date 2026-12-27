@@ -58,8 +58,23 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
 - **2D projection & overlaps**: Overlapping or heavily clustered particles can still be merged or split incorrectly by either method.
 - **Video counting**: Multi-frame video mode does not track unique particle IDs across frames.
 
+## Test results (live app, confidence 0.50)
+
+| Image | Sharp beads | Found | Wrong detections | Note |
+|---|---|---|---|---|
+| 1.png | 3 | 3 | 0 | 2 counted (184 and 190 px), 1 edge bead excluded |
+| 2.png | 2 | 2 | 0 | Both cut by the edge, so no size statistics |
+| 5.png | 0 | 0 | 0 | Only blurry shapes, correctly ignored |
+| 7.png | 1 | 1 | 0 | Edge bead, excluded from statistics |
+| 8.png | 0 | 0 | 0 | Large soft-focus bead not detected |
+
+To reproduce: upload an image from `test_images/` to the live app and set
+confidence to 0.50.
+
+
 ## Dataset Credit
 
 Trained on [Standard Polystyrene Microspheres - PolyS](https://www.kaggle.com/datasets/opencrystaldata/standard-polystyrene-microspheres-polys)
 by OpenCrystalData, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-The dataset is not included in this repository.
+The full dataset is not included. A few unmodified sample images (renamed)
+are in `test_images/`, shared under the same CC BY-SA 4.0 licence.
