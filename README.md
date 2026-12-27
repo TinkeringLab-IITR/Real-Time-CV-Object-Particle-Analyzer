@@ -280,6 +280,7 @@ docs/
   ROADMAP.md         # day-by-day build plan
   DATASET.md         # choosing and downloading a dataset, and its licence
   WALKTHROUGH.md     # design notes and code walkthrough
+  DEMO_SCRIPT.md     # a demo of two minutes, step by step
 ```
 
 ## Dataset credit

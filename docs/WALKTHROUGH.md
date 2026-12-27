@@ -1,17 +1,75 @@
 # Particle Size Analyzer — Design Notes & Code Walkthrough
 
-These notes explain *what* each part does and *why* it was designed that way.
-Each day's work adds a section. The "Interview questions" at the end of each section
-are the questions you should be able to answer from memory.
+These notes explain *what* each part does and *why* it was designed that way. There is one section per day of work, in
+the order in which the project grew. Test counts in a section are from that day.
 
-The whole project is one pipeline. Each day builds the next box:
+## Start here
+
+### The whole project in one picture
 
 ```
-image ──▶ mask ──▶ separate particles ──▶ sizes in pixels ──▶ sizes in µm ──▶ distribution
-        (Day 3)      (Days 4 and 5)          (Day 4)            (Day 6)         (Day 6)
-   ▲
-   └── test images with known sizes (Day 2) check every box
+                 ┌─ Classical: mask (Day 3) ─▶ split what touches (Day 5) ─┐
+photo or frame ──┤                                                         ├──▶ label image
+                 └─ YOLOv8-seg: neural network (Day 8, 25 December) ───────┘        │
+                                                                                    ▼
+D10 / D50 / D90 ± ◀── sizes in µm (Day 6) ◀── sizes in pixels, cut-off ones left out (Day 4)
 ```
+
+The **label image** in the middle is the most important idea. It has the size of the photo. Each pixel holds 0 for
+background, or the number of the particle it belongs to. Both methods end there, and everything after it is the same.
+
+### One photo, from upload to result
+
+Open these files in this order, and you have followed a photo through the whole program:
+
+| Step | Function | File |
+|---|---|---|
+| 1. The page asks for a photo and settings | `photo_page` | `ui/photo_page.py`, `ui/inputs.py` |
+| 2. The file becomes a grey photo | `read_photo` | `particle_analyzer/images.py` |
+| 3. A large photo is shrunk, and the chosen method runs | `segment_photo` | `particle_analyzer/backends.py` |
+| 4a. Classical: a mask, then a watershed | `make_mask`, `split_touching` | `preprocessing.py`, `segmentation.py` |
+| 4b. Or the neural network | `YoloBackend.segment` | `yolo.py` |
+| 5. Decide which particles count, and measure them | `analyze`, `measure_particles` | `analysis.py`, `measurement.py` |
+| 6. Pixels become µm | `Calibration.length` | `calibration.py` |
+| 7. D10, D50, D90 and their ± | `summarize`, `percentile_uncertainty` | `distribution.py` |
+| 8. Outlines, charts, CSV and PDF | `draw_overlay`, `distribution_figure`, `to_csv`, `make_pdf` | `overlay.py`, `charts.py`, `export.py`, `report.py` |
+
+### How to study it
+
+1. Use the app once with both examples, then read the README.
+2. Read the files of the table above, with the section of the day next to each one.
+3. Cover the answers of the interview questions, and say each answer aloud.
+4. Do the *Try it* parts. Changing a number and seeing what breaks teaches more than reading.
+
+**If you have only one hour:** Day 3 (Otsu, uneven light), Day 5 (watershed), Day 6 (D values, bootstrap), Day 9 (fair
+comparison) and Day 17 (what is proven and what isn't).
+
+### Words you must be able to explain
+
+| Word | In one sentence | Day |
+|---|---|---|
+| Ground truth | The known right answer that a result is compared with | 2 |
+| Equivalent circular diameter | Diameter of the circle with the same area: `2·√(A/π)` | 2 |
+| Otsu's method | Finds the grey level that splits the pixels into the two most uniform groups | 3 |
+| Watershed | Floods each particle from its deepest point, and puts the border where the waters meet | 5 |
+| IoU | Shared pixels divided by all pixels of two particles; above 0.5 they are the same one | 5 |
+| Recall, precision | Share of the real ones that were found; share of the found ones that are real | 5, 9 |
+| D50 | Half of the particles (or of the volume) are smaller than this | 6 |
+| Bootstrap | Draw again from your own particles to see how much the answer varies | 6 |
+| Fine-tuning | Training a finished network further on your own photos | 8 |
+| Non-maximum suppression | Removes the doubles when a network finds a particle several times | 25 Dec |
+| Coverage | How often the truth lies within the ± | 17 |
+
+### Numbers to remember
+
+| Number | What it is |
+|---|---|
+| within 1% | D values on drawn images, 600 particles, classical method |
+| 2.8% | D50 error of YOLO in a typical real photo (25 photos of metal powder) |
+| 94% / 52% | Particles found on those photos: YOLO / classical |
+| 85% | How narrow a neck must be, compared with the particle, to cut there |
+| 0.5 | Overlap (IoU) above which two outlines are the same particle |
+| 102 / 25 | Photos for training / for testing |
 
 ---
 
@@ -239,9 +297,9 @@ twentieth, the protection against dividing by zero, had no test, so one was adde
   answered wrongly. It can be set by hand with `dark_particles`.
 - **Bright particles with very uneven light (80%).** The dim side is lost. At 50% it works.
 - **Empty and very noisy images** can still show false particles.
-- **Holes between particles.** A gap completely surrounded by touching particles is filled in too. To be
-  looked at on Day 5.
-- Touching particles come out as one blob. Separating them is also Day 5.
+- **Holes between particles.** A gap completely surrounded by touching particles is filled in too.
+  Day 5 adds a setting for that, `fill_holes`.
+- Touching particles come out as one blob. Day 5 separates them.
 
 ### Try it
 
@@ -362,8 +420,8 @@ aspect ratio.
 
 ### Why it was designed this way
 
-**Everything goes through a label image.** Day 5's watershed and Day 8's YOLO will give the same kind of
-result, so they can all use the same measuring code and be compared fairly. The synthetic truth is a
+**Everything goes through a label image.** Day 5's watershed and Day 8's YOLO give the same kind of
+result, so they all use the same measuring code and can be compared fairly. The synthetic truth is a
 label image too.
 
 **`diameter`, `length` and `width` are calculated, not stored.** They follow from the area and the aspect
@@ -387,7 +445,7 @@ sizes, not wrong ones. `include_cut_off=True` brings them back.
 ### Try it
 
 ```bash
-pip install -r requirements-dev.txt        # SciPy is new
+pip install -r requirements-dev.txt
 python -m scripts.compare_formulas
 ```
 
@@ -428,7 +486,7 @@ the orange shape is three particles that overlap so much that they stay together
 | File | What it does |
 |---|---|
 | `particle_analyzer/segmentation.py` | `split_touching`, and `_lake_centres`, which decides how many particles there are. |
-| `particle_analyzer/evaluation.py` | `compare_labels`: scores a result against the truth. Day 9 will use it to compare with YOLO. |
+| `particle_analyzer/evaluation.py` | `compare_labels`: scores a result against the truth. Day 9 uses it to compare with YOLO. |
 | `particle_analyzer/preprocessing.py` | New setting `fill_holes`, explained below. |
 | `scripts/compare_splitting.py` | Makes the table and the picture. |
 | `tests/test_segmentation.py`, `tests/test_evaluation.py` | Two discs, where geometry gives the answer; then whole photos. |
@@ -532,13 +590,13 @@ in either. Above one half, it can only match one true particle, so nothing is co
 - **Overlapped particles are measured too small**, because the covered part can't be seen.
 - **Particles with a real waist**, like a peanut, are cut in two. Lower `neck_ratio` for those.
 - **Very small particles** (under about 15 px) are drawn with so few pixels that the neck ratio is rough.
-- **Speed.** 640 × 480 takes 0.04 s, 1920 × 1440 takes 0.8 s and 12 megapixels takes 5 s. The
-  performance day (Day 15) will look at this.
+- **Speed.** 640 × 480 takes 0.04 s, 1920 × 1440 takes 0.8 s and 12 megapixels takes 5 s.
+  Since Day 15, large photos are split on a smaller copy, which is much faster.
 
 ### Try it
 
 ```bash
-pip install -r requirements-dev.txt     # scikit-image is new
+pip install -r requirements-dev.txt
 python -m scripts.compare_splitting
 ```
 
@@ -584,7 +642,7 @@ d50_error.sampling, d50_error.scale, d50_error.total
 
 | File | What it does |
 |---|---|
-| `particle_analyzer/calibration.py` | `Calibration`: µm per pixel, and how sure we are of it. Made from a scale bar or two clicked points. |
+| `particle_analyzer/calibration.py` | `Calibration`: µm per pixel, and how sure we are of it. Made from a scale bar, or from the two ends of one. |
 | `particle_analyzer/distribution.py` | D values, span, means, histogram, cumulative curve, and the uncertainty of a D value. |
 | `scripts/size_distribution.py` | Runs the whole pipeline on 10 synthetic images and compares with the truth. |
 | `tests/test_calibration.py`, `tests/test_distribution.py` | Small examples worked out by hand, a theory check, and the whole pipeline. |
@@ -655,7 +713,7 @@ You can also pass the bin edges yourself, to put two samples on the same bins. P
 edges still count in the total, so the bars then add up to less than 100%. That is on purpose: the
 missing part stays visible instead of being spread over the other bars.
 
-`cumulative_curve` gives the staircase that the D values are read from. Day 11 will plot both.
+`cumulative_curve` gives the staircase that the D values are read from. Day 11 plots both.
 
 ### Uncertainty of a D value: the bootstrap
 
@@ -705,8 +763,9 @@ hundred particles, which means several photos. The video mode on Day 13 helps ex
 
 ### Why it was designed this way
 
-**Calibration is its own small class.** The scale and its uncertainty always travel together, and the
-Streamlit app (Day 11) will make one from two clicked points with `from_points`.
+**Calibration is its own small class.** The scale and its uncertainty always travel together. The app
+(Day 11) makes one with `from_scale_bar`. `from_points` does the same for a bar that lies at an angle. The app
+doesn't use it, because microscopes draw the bar horizontally.
 
 **The distribution functions don't know about pixels or µm.** They take any list of diameters. So they
 can be tested with small numbers worked out by hand, and used before and after calibration.
@@ -880,6 +939,7 @@ say `../train/images`, which works only from one particular folder.)
 
 **Datasets stay out of git.** They are large, and many licences don't allow re-publishing the photos.
 `data/raw/` is in `.gitignore`; DATASET.md says where to put the files and how to credit them.
+(The one exception is the dataset of part 2, whose licence allows it.)
 
 ### Known limits (be honest about these if asked)
 
@@ -889,8 +949,7 @@ say `../train/images`, which works only from one particular folder.)
   different people draw differently. On real data we measure agreement with a person, not accuracy.
 - **Overlaps lose information.** Where two outlines overlap, the covered part of the lower one is lost in
   the label image. `Outline.area` still has the full drawn area.
-- **No real dataset is in this repository yet.** All tests use synthetic photos written by the tests
-  themselves. A real one must be chosen and downloaded by hand (see DATASET.md).
+- **The tests use synthetic photos** that they write themselves. The real dataset comes in part 2.
 
 ### Try it
 
@@ -1222,7 +1281,7 @@ is better" but:
 
 | Your photos | Use |
 |---|---|
-| Even, clear brightness difference (backlit crystals, optical microscope) | Classical: nearly perfect, no training, no PyTorch |
+| Even, clear brightness difference (backlit crystals, optical microscope) | Classical: nearly perfect, and needs no training |
 | Rough or shaded particles in an electron microscope | YOLO |
 | Something else entirely | Try both and look at the overlay. For YOLO, outline some of your own photos and train on them |
 
@@ -1294,7 +1353,7 @@ measured, **orange** if it was left out.
 
 | File | What it does |
 |---|---|
-| `app.py` | The page. It only asks for settings and shows results; all the work is done in `particle_analyzer/`. |
+| `app.py` | The page. It only asks for settings and shows results; all the work is done in `particle_analyzer/`. (Since Day 13, the pages are in `ui/`, and `app.py` only opens the chosen one.) |
 | `particle_analyzer/images.py` | `read_photo`: from the bytes of an uploaded file to a grey photo, or a readable error. |
 | `particle_analyzer/analysis.py` | `analyze`: decides which particles count, measures them, and counts the others. |
 | `particle_analyzer/overlay.py` | Draws the outlines. |
@@ -1312,10 +1371,10 @@ Finding particles again on every click would be slow. So the slow functions have
 
 | Decorator | For | Used on |
 |---|---|---|
-| `@st.cache_data` | Results. The same inputs give the saved answer, and each visitor gets a copy. | the label images |
-| `@st.cache_resource` | Things that exist once and are shared, without copying. | the loaded neural network |
+| `@st.cache_data` | Results. The same inputs give the saved answer, and each visitor gets a copy. | the drawn example, the ± of the D values |
+| `@st.cache_resource` | Things that exist once and are shared, without copying. | the loaded neural network, and since Day 15 the finished measurement |
 
-Changing the smallest size, for example, measures again but doesn't find the particles again.
+So changing the scale, for example, doesn't find the particles again. Changing the method or the smallest size does.
 
 ### How the outlines are drawn
 
@@ -1359,8 +1418,8 @@ numbers. The README has the new ones.
 
 ### Why it was designed this way
 
-**`app.py` contains no calculations.** Everything worth testing is in plain functions. The same functions will be
-used for video on Day 13.
+**The page contains no calculations.** Everything worth testing is in plain functions. The video page of Day 13 uses
+the same ones.
 
 **What is left out is shown, not hidden.** If half of the particles are cut off, you should know that before you
 trust a result. The three numbers at the top always add up to everything that was found.
@@ -1373,13 +1432,13 @@ the classical way still works.
 - `test_images.py` (8), `test_overlay.py` (6): file types, 16-bit photos, broken files; which particle gets
   which colour, touching particles, line thickness.
 - `test_app.py` (9): **the real app**, run by Streamlit's `AppTest` without a browser. It uploads files, moves
-  settings and reads the numbers. One test uses the real network, and is skipped where it isn't installed.
+  settings and reads the numbers. One test uses the real network.
 - `test_backends.py` (4 new): the gap at each of the four edges.
 - The page was also opened in a real browser with both methods. That is how the mistake above was found.
 
 ### Known limits
 
-- Very large photos are slow. That is planned for Day 15.
+- Very large photos were slow. Day 15 solved that.
 - A whole particle that really ends 1 or 2 pixels before the edge is now left out too.
 
 ### Interview questions for Day 10
@@ -1418,7 +1477,7 @@ Everything updates at once when you change a setting.
 | File | What it does |
 |---|---|
 | `particle_analyzer/charts.py` | `distribution_figure` draws both charts with Plotly. `size_text` writes sizes with three digits. |
-| `app.py` | `choose_calibration`, `show_scale_bar_finder`, `show_distribution`. |
+| `ui/inputs.py`, `ui/photo_page.py`, `ui/results.py` | `choose_calibration`, `show_scale_bar_finder` and `show_distribution`, one in each. |
 | `.streamlit/config.toml` | A light page, because the chart colours were chosen for one. |
 
 No new mathematics: `Calibration`, `summarize` and `percentile_uncertainty` are from Day 6.
@@ -1470,7 +1529,7 @@ If the method missed the small ones, D10 is wrong by more than its ±. Only look
 
 - The scale bar must be horizontal, as microscopes draw it.
 - The smallest size to measure is still given in pixels, because it depends on the photo and not on the powder.
-- Several photos of one sample can't be combined yet.
+- Several photos of one sample can't be combined. A video of the sample can do that (Day 13).
 
 ### Interview questions for Day 11
 1. **What does D50 = 15.1 µm mean by number, and by volume?**
@@ -1505,7 +1564,7 @@ Two buttons at the bottom of the app:
 |---|---|
 | `particle_analyzer/export.py` | `particle_table` makes the table, `to_csv` the file. The table on the page uses it too. |
 | `particle_analyzer/report.py` | `Report` holds everything that goes on the page. `make_pdf` draws it. |
-| `app.py` | Collects the settings while you choose them, and offers the two buttons. |
+| `ui/results.py` | `make_report` collects the settings, `show_table_and_downloads` offers the two buttons. |
 
 ### How the page is drawn
 
@@ -1664,7 +1723,8 @@ it stays level, more frames would not change much.
 - In a real browser: Stop in the middle of a run kept the 122 particles counted until then.
 
 **Not tested yet: a real camera or microscope, and a real video of particles.** There was no camera where this was built,
-and the example is drawn. Neural-network frames weren't run in the video page either, only through the shared code.
+and the example is drawn. The neural network runs on the video page too (tried on 27 December), but it is the wrong choice
+for the example: its particles are dark. YOLO finds 238 there, with a D50 21% too large.
 
 ### Known limits
 
@@ -1675,7 +1735,7 @@ and the example is drawn. Neural-network frames weren't run in the video page ei
 - Only the last counted view is remembered. If you go back to an earlier place, it is counted again.
 - Large particles touch the edge more often and are then left out, so they are a little under-represented. That is
   true for photos as well.
-- A frame takes about a third of a second with the classical method. Speed is the topic of Day 15.
+- A frame of the example takes about a quarter of a second with the classical method.
 
 ### Interview questions for Day 13
 1. **Why not simply measure every frame of the video?**
@@ -2040,3 +2100,62 @@ It uses `percentile_uncertainty` itself, not a copy. If somebody changes the ±,
 5. **Why does a report need a limitations section?**
    So that the reader knows when not to use the result. Without it, somebody will use the tool on photos it was never
    tested on, and trust the numbers.
+
+---
+
+## Day 18 — The demo script, and a last check of these notes
+
+### What was built
+
+- **[DEMO_SCRIPT.md](DEMO_SCRIPT.md):** two minutes, step by step: what to click, what to say, and the questions that may
+  follow.
+- **`tests/test_demo_script.py`:** clicks through those steps, and compares the numbers on the page with the ones in the script.
+- **The section *Start here*** at the top of these notes, with one photo followed through the code.
+- **These notes were compared with the code of today.** About fifteen sentences were out of date, for example "Day 15 will look at
+  this", or a function that has moved to `ui/`. The scripts behind the tables were run again.
+- **A new screenshot for the README.** The old one was from before the video page and the downloads.
+
+### What the rehearsal showed
+
+Going through the steps in the real app showed two ways to embarrass oneself:
+
+1. **The scale stays when the photo changes.** Type 0.5 µm per pixel for the drawn example, switch to the metal powder, and
+   the page shows a D50 of 50.3 µm. That number means nothing, because nobody knows the scale of that photo.
+2. **The method stays too.** After YOLO, the drawn video is measured with YOLO, and the result is wrong.
+
+**Why the app wasn't changed.** Somebody who measures ten photos from the same microscope wants the scale to stay. Then
+forgetting to type it again would be the mistake. The app can't know which of the two is the case, so the script says
+when to change it.
+
+### How the test works
+
+Each check has three parts: a label on the page ("D50"), the value it must show ("15.1 µm"), and the words that must be in the
+script ("D50 is 15.1 µm"). If somebody improves the splitting and D50 becomes 15.2, the test fails and names the sentence to
+change. The app is opened by the same helper functions as in `test_app.py`.
+
+### Known limits
+
+- The test covers the numbers from the app. The 46 particles and 102 pixels by hand come from the outlines in the dataset,
+  whole particles only, and were worked out once.
+- The times in the script are a plan. Nobody has spoken it yet with a clock.
+- Everything was tried on an ordinary computer, not on the free server, which may be slower.
+
+### Interview questions for Day 18
+
+These are about the whole project.
+
+1. **Explain your project in 30 seconds.**
+   A photo from a microscope goes in, a particle size distribution comes out. Particles are found by a classical method or a
+   neural network, measured in pixels, converted to microns, and summarised as D10, D50 and D90, each with an uncertainty.
+2. **What was the most difficult part?**
+   Deciding how many particles there are when they touch. The watershed itself is one line. Choosing its starting points
+   decides everything, and the textbook rule loses small particles next to large ones.
+3. **Which result surprised you?**
+   For example: the adaptive threshold looks best and is wrong by about 10% in area. Or: the ± of the volume D90 contains the
+   truth only 31% of the time with 30 particles, instead of 68%.
+4. **What is the weakest point of the project?**
+   The evidence. The real photos all show metal powder, many of the same powders were in training, and no sample was
+   compared with a lab instrument.
+5. **Who wrote the code?**
+   Most of it was written by Claude, an AI assistant, and the README says so. Then say truthfully what you did yourself: the
+   choice of the project, the decisions noted in the roadmap, and what you studied. Be ready to explain any file you name.
