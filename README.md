@@ -1,19 +1,62 @@
-# Real-Time CV Object & Particle Size Analyzer
+# Particle Size Analyzer
 
-## Problem
-Measuring particle sizes manually takes 15–30 minutes. This tool will detect,
-outline and measure particles in microscope images and video.
+A simple Streamlit app for detecting and measuring particles in microscopy images and videos using a trained YOLOv8n-seg model (`best.pt`), with a classic OpenCV watershed method included as a baseline for comparison.
 
-## Approach
-1. Fine-tune YOLOv8n-seg on an open-source particle dataset.
-2. Build an OpenCV watershed baseline for comparison.
-3. Measure area, equivalent diameter and aspect ratio from each mask.
-4. Convert pixels to microns using a user-entered scale.
-5. Show overlay, size histogram, cumulative curve and CSV export in Streamlit.
+## Files
 
-## Evaluation
-Detection accuracy and size error, measured on images not used in training.
+- `best.pt` — Your pre-trained YOLOv8n-seg model (one class: `particle`, trained in Colab at `imgsz=1024`). Not modified or retrained.
+- `segment.py` — Runs `best.pt` on an image, or runs an OpenCV watershed baseline, and draws colored outlines.
+- `measure.py` — Measures area, equivalent circular diameter, and aspect ratio from each mask, converts units if a scale is provided, and flags particles touching the image edge.
+- `app.py` — The Streamlit web interface (upload, sliders, overlay, histogram, cumulative curve, table, CSV export).
+- `requirements.txt` — Python packages needed to run locally and on Streamlit Cloud (`opencv-python-headless` is used for cloud compatibility).
 
+## Setup
 
-## Tools
-Python, Ultralytics YOLOv8, OpenCV, NumPy, pandas, Plotly, Streamlit
+### Run locally
+
+1. Install Python 3.10–3.12 (recommended for PyTorch/Ultralytics compatibility) and open a terminal in this folder.
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Start the app:
+   ```bash
+   streamlit run app.py
+   ```
+
+### Deploy on Streamlit Cloud
+
+1. Push this folder (including `best.pt`, `app.py`, `segment.py`, `measure.py`, and `requirements.txt`) to a GitHub repository.
+2. On Streamlit Cloud, create a new app pointing to `app.py`.
+3. Streamlit Cloud will install the packages from `requirements.txt` automatically.
+
+## How It Works
+
+1. **Segmentation (`segment.py`)**:
+   - **YOLOv8-seg (`best.pt`)** finds each particle and creates a pixel mask for it at `imgsz=1024`. You can adjust the confidence threshold with the sidebar slider.
+   - **OpenCV Watershed (baseline)** uses grayscale thresholding and a distance transform to separate particles without AI, so you can compare results side by side.
+2. **Measurement (`measure.py`)**:
+   - **Area**: Number of pixels inside the mask (scaled by `scale²` if a scale is entered).
+   - **Equivalent diameter**: Diameter of a circle with the same area as the particle: `2 * sqrt(area / pi)`.
+   - **Aspect ratio**: `major_side / minor_side` from the tightest rotated rectangle around the particle (`1.0` = square/circle-like, higher = elongated).
+   - **Edge filtering**: Any particle touching the border of the image is flagged with `touches_edge = True`, outlined in orange, and left out of the summary statistics and charts so cut-off particles do not bias the size distribution.
+3. **Units**:
+   - Until you enter a calibration scale (`µm per pixel`), all sizes are labeled and reported in **pixels (`px` and `px²`)**.
+   - There is no default calibration scale built in.
+4. **Visualization & Export (`app.py`)**:
+   - Displays the outlined overlay, summary metrics (count, edge-excluded count, mean, D10, D50/median, D90), a size histogram, a cumulative curve (% by count), a measurement table, and a CSV download button.
+5. **Video handling**:
+   - Default mode analyzes a **single selected frame** so particles are not counted repeatedly.
+   - Optional sampled-frame mode analyzes multiple frames and displays a warning that tracking is not enabled, so the same particle appearing in multiple frames is counted more than once.
+
+## Limitations
+
+- **No accuracy guarantee**: This README does not report accuracy or error numbers because no evaluation dataset/metrics were measured in this folder.
+- **No built-in calibration**: You must enter your own microscope calibration (`µm per pixel`) to get physical units.
+- **Dataset domain**: `best.pt` was trained on polystyrene beads (OpenCrystalData PolyS). Performance may drop on other particle shapes, materials, lighting, or magnifications.
+- **2D projection & overlaps**: Overlapping or heavily clustered particles can still be merged or split incorrectly by either method.
+- **Video counting**: Multi-frame video mode does not track unique particle IDs across frames.
+
+## Dataset Credit
+
+The model `best.pt` was trained on the **OpenCrystalData PolyS** dataset (polystyrene beads).
