@@ -1,6 +1,7 @@
 # Particle Size Analyzer
 
 A simple Streamlit app for detecting and measuring particles in microscopy images and videos using a trained YOLOv8n-seg model (`best.pt`), with a classic OpenCV watershed method included as a baseline for comparison.
+**Live app:** <https://real-time-cv-object-particle-analyzer-boceppmixjffjzbbbu7xtm.streamlit.app/>
 
 ## Files
 
