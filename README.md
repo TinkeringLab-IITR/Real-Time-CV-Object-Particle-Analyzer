@@ -4,7 +4,7 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
 
 ## Files
 
-- `best.pt` — Your pre-trained YOLOv8n-seg model (one class: `particle`, trained in Colab at `imgsz=1024`). Not modified or retrained.
+- `best.pt` —YOLOv8n-seg model that I fine-tuned on PolyS in Colab.
 - `segment.py` — Runs `best.pt` on an image, or runs an OpenCV watershed baseline, and draws colored outlines.
 - `measure.py` — Measures area, equivalent circular diameter, and aspect ratio from each mask, converts units if a scale is provided, and flags particles touching the image edge.
 - `app.py` — The Streamlit web interface (upload, sliders, overlay, histogram, cumulative curve, table, CSV export).
@@ -59,4 +59,6 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
 
 ## Dataset Credit
 
-The model `best.pt` was trained on the **OpenCrystalData PolyS** dataset (polystyrene beads).
+Trained on [Standard Polystyrene Microspheres - PolyS](https://www.kaggle.com/datasets/opencrystaldata/standard-polystyrene-microspheres-polys)
+by OpenCrystalData, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The dataset is not included in this repository.
