@@ -1,0 +1,41 @@
+{
+  "01_separated.png": {
+    "count": 45,
+    "mean_diameter_px": 33.3,
+    "median_diameter_px": 33.74
+  },
+  "02_touching_overlapping.png": {
+    "count": 40,
+    "mean_diameter_px": 35.02,
+    "median_diameter_px": 35.22
+  },
+  "03_light_on_dark.png": {
+    "count": 45,
+    "mean_diameter_px": 33.46,
+    "median_diameter_px": 32.38
+  },
+  "04_noisy.png": {
+    "count": 40,
+    "mean_diameter_px": 35.11,
+    "median_diameter_px": 34.66
+  },
+  "05_uneven_illumination.png": {
+    "count": 40,
+    "mean_diameter_px": 34.99,
+    "median_diameter_px": 33.08
+  },
+  "06_bimodal_sizes.png": {
+    "count": 39,
+    "mean_diameter_px": 25.29,
+    "median_diameter_px": 16.98
+  },
+  "07_irregular_ellipses.png": {
+    "count": 30,
+    "note": "elongated particles"
+  },
+  "08_dense_overlap.png": {
+    "count": 70,
+    "mean_diameter_px": 27.94,
+    "median_diameter_px": 27.65
+  }
+}
