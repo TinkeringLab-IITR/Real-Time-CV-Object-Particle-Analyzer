@@ -117,8 +117,8 @@ def main() -> None:
     ]
     st.dataframe(rows, use_container_width=True)
 
-    with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
-        csv_path = export_csv(physical_metrics, tmp.name)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        csv_path = export_csv(physical_metrics, str(Path(tmpdir) / "measurements.csv"))
         csv_bytes = csv_path.read_bytes()
     st.download_button(
         "Download Measurements CSV",

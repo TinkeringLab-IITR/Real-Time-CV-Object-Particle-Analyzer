@@ -432,11 +432,11 @@ def _render_histogram_panel(
             cv2.rectangle(body, (x0, bottom - bh), (x1, bottom), (195, 130, 55), cv2.FILLED)
             cv2.rectangle(body, (x0, bottom - bh), (x1, bottom), (140, 85, 25), 1)
 
-    # Vertical percentile markers: D10, D50, D90
+    # Vertical percentile markers: D10, D50, D90 with crisp white pill backgrounds
     markers = [
-        ("D10", stats.d10_mm, (180, 95, 195), 0),
-        ("D50", stats.d50_mm, (35, 155, 75), 1),
-        ("D90", stats.d90_mm, (30, 60, 220), 2),
+        ("D10", stats.d10_mm, (165, 65, 185), 0),
+        ("D50", stats.d50_mm, (25, 135, 60), 1),
+        ("D90", stats.d90_mm, (25, 55, 215), 2),
     ]
     for name, val, col, idx in markers:
         px = int(round(left + ((val - d_min) / (d_max - d_min)) * plot_w))
@@ -444,8 +444,11 @@ def _render_histogram_panel(
         for yy in range(top + 2, bottom, 8):
             cv2.line(body, (px, yy), (px, min(bottom, yy + 4)), col, 2)
         lbl = f"{name}:{val:.1f}"
-        lx = min(right - 68, max(left + 4, px - 24))
-        ly = top + 14 + (idx % 2) * 14
+        (tw, th), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.38, 1)
+        lx = min(right - tw - 6, max(left + 4, px - tw // 2))
+        ly = top + 14 + (idx % 2) * 18
+        cv2.rectangle(body, (lx - 3, ly - th - 3), (lx + tw + 3, ly + 3), (255, 255, 255), cv2.FILLED)
+        cv2.rectangle(body, (lx - 3, ly - th - 3), (lx + tw + 3, ly + 3), col, 1)
         cv2.putText(body, lbl, (lx, ly), cv2.FONT_HERSHEY_SIMPLEX, 0.38, col, 1, cv2.LINE_AA)
 
     # X-axis ticks (mm)
@@ -495,6 +498,7 @@ def _render_scatter_panel(
         cv2.putText(body, lname, (lx + 13, top - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (60, 68, 80), 1, cv2.LINE_AA)
         lx += 78
 
+    placed_scatter_labels: List[Tuple[int, int]] = []
     for m in physical_metrics:
         px = int(round(left + ((m.area_mm2 - a_min) / (a_max - a_min)) * plot_w))
         c_clamped = max(c_min, min(c_max, m.circularity))
@@ -502,7 +506,16 @@ def _render_scatter_panel(
         col = REFERENCE_COLOR if m.is_reference else SIZE_CLASS_COLORS.get(m.size_class, (60, 180, 75))
         cv2.circle(body, (px, py), 7 if m.is_reference else 6, col, -1, cv2.LINE_AA)
         cv2.circle(body, (px, py), 7 if m.is_reference else 6, (40, 45, 55), 1, cv2.LINE_AA)
-        cv2.putText(body, f"#{m.particle_id}", (min(right - 22, px + 8), max(top + 12, py + 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (50, 56, 68), 1, cv2.LINE_AA)
+
+        lx = min(right - 26, px + 8)
+        ly = max(top + 12, py + 4)
+        for dy in (0, -14, 15, -28, 29):
+            cand_y = max(top + 12, min(bottom - 6, py + 4 + dy))
+            if not any(abs(lx - ox) < 26 and abs(cand_y - oy) < 13 for ox, oy in placed_scatter_labels):
+                ly = cand_y
+                break
+        placed_scatter_labels.append((lx, ly))
+        cv2.putText(body, f"#{m.particle_id}", (lx, ly), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (50, 56, 68), 1, cv2.LINE_AA)
 
     for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
         val = a_min + frac * (a_max - a_min)
