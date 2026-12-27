@@ -59,6 +59,15 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
 - **Out-of-focus beads are not counted**: the training labels cover only in-focus beads, so counts are lower than the total number of beads visible.
 -  **Limited testing**: Only 5 sample images were checked by eye; size error was not measured, and overlapping beads are not well covered.
 
+## Model scores (validation set: 164 images, 322 beads, 50 epochs)
+
+| Precision | Recall | Mask mAP50 | Mask mAP50-95 |
+|---|---|---|---|
+| 0.94 | 0.92 | 0.97 | 0.87 |
+
+These are validation scores on PolyS, not scores on the held-out test
+split. Size error was not measured.
+
 ## Test results (live app, confidence 0.50)
 
 | Image | Sharp beads | Found | Wrong detections | Note |
