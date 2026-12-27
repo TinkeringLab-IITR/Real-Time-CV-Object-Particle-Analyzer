@@ -96,3 +96,39 @@ python3 src/week2_demo.py --synthetic-video --headless --min-area 60 --save-outp
 # Run all Week 1 + Week 2 unit tests
 python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## Week 3 Implementation
+
+### Reference Results
+
+**1. Calibrated Real-World Analysis on Sample Coins (`REF #1 = 28.0 mm`, `6.31 px/mm`, `D50 = 20.9 mm`)**
+![Week 3 Analytics Dashboard on Sample Coins](outputs/week3/coins/week3_analytics_dashboard.png)
+
+**2. Calibrated Analysis on Separated Touching Particles (`REF #1 = 12.0 mm`, `10/10` particles)**
+![Week 3 Analytics Dashboard on Touching Particles](outputs/week3/touching/week3_analytics_dashboard.png)
+
+### What Was Added (Week 3)
+- `src/calibration.py` (`calibrate_from_reference_object`, `calibrate_from_scale`, `convert_to_physical_metrics`): converts pixel measurements into real-world millimeters (`mm`, `mm²`, perimeter `mm`) using a known reference object or manual `px/mm` scale, and computes circularity, solidity, and `Small / Medium / Large` size classes.
+- `src/analytics.py` (`filter_contours_with_stats`, `compute_statistics`, `export_csv`, `export_json_summary`, `format_physical_table`): multi-stage artifact & noise rejection (area range, circularity, solidity, and optional border exclusion), industrial particle size percentiles (**D10 / D50 / D90**), and structured CSV + JSON report exports.
+- `src/visualize.py` (`annotate_calibrated_frame`, `build_week3_analytics_dashboard`): renders gold reference highlights, size-class color coding, a physical millimeter scale bar, diameter distribution histogram with D10/D50/D90 markers, Area vs. Circularity scatter plot, and a calibration summary card.
+- `src/week3_analyzer.py`: runnable CLI for calibrated analysis on webcam, images, `data/sample_coins.jpg`, or `--synthetic-touching`, exporting dashboard PNG, CSV, and JSON reports.
+- `src/app_streamlit.py`: interactive Streamlit web UI with live sidebar calibration/filtering controls, KPI cards, dashboard preview, sortable data table, and 1-click CSV download.
+- `tests/test_week3.py`: 4 new unit tests (**13 total** across Weeks 1–3) verifying reference calibration accuracy, shape/border noise rejection, D10/D50/D90 ordering, CSV/JSON CLI export, and Streamlit UI syntax.
+
+### How to Run (Week 3)
+```bash
+# Run calibrated Week 3 analysis on the standard coin reference (REF #1 = 28.0 mm)
+python3 src/week3_analyzer.py --input data/sample_coins.jpg --ref-mm 28.0 --min-area 200 --headless --save-output outputs/week3/coins
+
+# Run calibrated analysis on touching particles (REF #1 = 12.0 mm)
+python3 src/week3_analyzer.py --synthetic-touching --ref-mm 12.0 --min-area 80 --headless --save-output outputs/week3/touching
+
+# Launch the optional interactive Streamlit web UI
+pip install streamlit
+streamlit run src/app_streamlit.py
+
+# Run all Week 1 + Week 2 + Week 3 unit tests
+python3 -m unittest discover -s tests -v
+```

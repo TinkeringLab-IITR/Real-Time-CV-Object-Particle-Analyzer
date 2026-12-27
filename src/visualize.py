@@ -274,3 +274,301 @@ def build_tracking_storyboard(
         x = pad + idx * (pw + pad)
         grid[pad : pad + ph, x : x + pw] = panel
     return grid
+
+
+# ---------------------------------------------------------------------------
+# Week 3: Calibrated physical overlay (mm + scale bar) & 2x2 Analytics Dashboard
+# ---------------------------------------------------------------------------
+
+SIZE_CLASS_COLORS = {
+    "Large": (55, 175, 75),    # Emerald green (BGR)
+    "Medium": (215, 140, 35),  # Sky/steel blue (BGR)
+    "Small": (185, 75, 195),   # Purple/magenta (BGR)
+}
+REFERENCE_COLOR = (0, 185, 245)  # Gold/amber (BGR)
+
+
+def _choose_scale_bar_mm(pixels_per_mm: float, frame_width: int) -> float:
+    """Pick a clean round physical scale-bar length occupying ~15-25% of frame width."""
+    target_mm = (frame_width * 0.18) / max(pixels_per_mm, 1e-6)
+    candidates = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0, 200.0]
+    return min(candidates, key=lambda c: abs(c - target_mm))
+
+
+def annotate_calibrated_frame(
+    bgr_frame: np.ndarray,
+    contours: List[np.ndarray],
+    physical_metrics,
+    calibration,
+    stats,
+) -> np.ndarray:
+    """
+    Draw calibrated mm diameter tags, color-coded size classes, a gold highlight on the
+    reference object, a live summary HUD, and a physical millimeter scale bar.
+    """
+    annotated = bgr_frame.copy()
+    h, w = annotated.shape[:2]
+
+    for contour, m in zip(contours, physical_metrics):
+        color = REFERENCE_COLOR if m.is_reference else SIZE_CLASS_COLORS.get(m.size_class, (60, 180, 75))
+        x, y, bw, bh = m.bbox
+        cx, cy = m.centroid
+
+        thickness = 3 if m.is_reference else 2
+        cv2.drawContours(annotated, [contour], -1, color, thickness, cv2.LINE_AA)
+        cv2.rectangle(annotated, (x, y), (x + bw, y + bh), color, 1)
+        cv2.circle(annotated, (cx, cy), 3, (0, 65, 235), -1, cv2.LINE_AA)
+
+        prefix = f"REF #{m.particle_id}" if m.is_reference else f"#{m.particle_id}"
+        label = f"{prefix} {m.equiv_diameter_mm:.1f}mm"
+        (tw, th), baseline = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+        lx = min(max(4, x), max(4, w - tw - 10))
+        ly = max(th + 46, y - 5)
+
+        bg_col = (24, 34, 48) if not m.is_reference else (20, 48, 72)
+        cv2.rectangle(
+            annotated,
+            (lx - 3, ly - th - 4),
+            (lx + tw + 4, ly + baseline),
+            bg_col,
+            cv2.FILLED,
+        )
+        cv2.putText(
+            annotated,
+            label,
+            (lx + 1, ly - 1),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (255, 255, 255),
+            1,
+            cv2.LINE_AA,
+        )
+
+    # Top calibrated HUD bar
+    hud = (
+        f"Objects: {stats.count}  |  "
+        f"Scale: {calibration.pixels_per_mm:.2f} px/mm  |  "
+        f"Mean: {stats.mean_diam_mm:.1f} mm  |  "
+        f"D50: {stats.d50_mm:.1f} mm"
+    )
+    (hw, hh), _ = cv2.getTextSize(hud, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 1)
+    cv2.rectangle(annotated, (8, 8), (24 + hw, 24 + hh), (20, 24, 30), cv2.FILLED)
+    cv2.putText(
+        annotated,
+        hud,
+        (16, 17 + hh),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.52,
+        (255, 255, 255),
+        1,
+        cv2.LINE_AA,
+    )
+
+    # Physical millimeter scale bar (bottom-left)
+    bar_mm = _choose_scale_bar_mm(calibration.pixels_per_mm, w)
+    bar_px = max(24, int(round(bar_mm * calibration.pixels_per_mm)))
+    bar_x0 = 18
+    bar_x1 = min(w - 20, bar_x0 + bar_px)
+    bar_y = h - 22
+    bar_label = f"{bar_mm:g} mm"
+    (lw, lh), _ = cv2.getTextSize(bar_label, cv2.FONT_HERSHEY_SIMPLEX, 0.48, 1)
+    box_right = max(bar_x1 + 12, bar_x0 + lw + 18)
+    cv2.rectangle(annotated, (bar_x0 - 8, bar_y - lh - 18), (box_right, bar_y + 10), (20, 24, 30), cv2.FILLED)
+    cv2.line(annotated, (bar_x0, bar_y), (bar_x1, bar_y), (255, 255, 255), 3)
+    cv2.line(annotated, (bar_x0, bar_y - 5), (bar_x0, bar_y + 5), (255, 255, 255), 2)
+    cv2.line(annotated, (bar_x1, bar_y - 5), (bar_x1, bar_y + 5), (255, 255, 255), 2)
+    cv2.putText(
+        annotated,
+        bar_label,
+        (bar_x0 + max(0, (bar_x1 - bar_x0 - lw) // 2), bar_y - 9),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.48,
+        (255, 255, 255),
+        1,
+        cv2.LINE_AA,
+    )
+    return annotated
+
+
+def _render_histogram_panel(
+    physical_metrics,
+    stats,
+    panel_size: Tuple[int, int],
+) -> np.ndarray:
+    pw, ph = panel_size
+    body = np.full((ph, pw, 3), 252, dtype=np.uint8)
+    left, right, top, bottom = 52, pw - 24, 28, ph - 42
+    plot_w = right - left
+    plot_h = bottom - top
+
+    cv2.rectangle(body, (left, top), (right, bottom), (215, 220, 228), 1)
+    if not physical_metrics:
+        cv2.putText(body, "No particles detected", (left + 20, ph // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (90, 90, 90), 1, cv2.LINE_AA)
+        return _make_panel(body, "2. Diameter Distribution (mm) & D10/D50/D90", panel_size)
+
+    diams = np.array([m.equiv_diameter_mm for m in physical_metrics], dtype=np.float64)
+    d_min = max(0.0, float(np.min(diams)) * 0.85)
+    d_max = float(np.max(diams)) * 1.10
+    if d_max <= d_min:
+        d_max = d_min + 1.0
+
+    n_bins = min(8, max(5, len(diams)))
+    counts, bin_edges = np.histogram(diams, bins=n_bins, range=(d_min, d_max))
+    max_count = max(1, int(np.max(counts)))
+
+    # Horizontal gridlines
+    for step in range(0, max_count + 1):
+        y = int(round(bottom - (step / float(max_count)) * (plot_h - 14)))
+        cv2.line(body, (left, y), (right, y), (236, 240, 246), 1)
+        cv2.putText(body, str(step), (20, y + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (80, 88, 100), 1, cv2.LINE_AA)
+
+    # Histogram bars
+    bar_slot = plot_w / float(n_bins)
+    for i, cnt in enumerate(counts):
+        x0 = int(round(left + i * bar_slot + 4))
+        x1 = int(round(left + (i + 1) * bar_slot - 4))
+        bh = int(round((cnt / float(max_count)) * (plot_h - 14)))
+        if cnt > 0 and x1 > x0:
+            cv2.rectangle(body, (x0, bottom - bh), (x1, bottom), (195, 130, 55), cv2.FILLED)
+            cv2.rectangle(body, (x0, bottom - bh), (x1, bottom), (140, 85, 25), 1)
+
+    # Vertical percentile markers: D10, D50, D90
+    markers = [
+        ("D10", stats.d10_mm, (180, 95, 195), 0),
+        ("D50", stats.d50_mm, (35, 155, 75), 1),
+        ("D90", stats.d90_mm, (30, 60, 220), 2),
+    ]
+    for name, val, col, idx in markers:
+        px = int(round(left + ((val - d_min) / (d_max - d_min)) * plot_w))
+        px = max(left + 2, min(right - 2, px))
+        for yy in range(top + 2, bottom, 8):
+            cv2.line(body, (px, yy), (px, min(bottom, yy + 4)), col, 2)
+        lbl = f"{name}:{val:.1f}"
+        lx = min(right - 68, max(left + 4, px - 24))
+        ly = top + 14 + (idx % 2) * 14
+        cv2.putText(body, lbl, (lx, ly), cv2.FONT_HERSHEY_SIMPLEX, 0.38, col, 1, cv2.LINE_AA)
+
+    # X-axis ticks (mm)
+    for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+        val = d_min + frac * (d_max - d_min)
+        x = int(round(left + frac * plot_w))
+        cv2.line(body, (x, bottom), (x, bottom + 4), (110, 118, 130), 1)
+        tx = min(right - 36, max(left - 6, x - 16))
+        cv2.putText(body, f"{val:.1f}", (tx, bottom + 19), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (80, 88, 100), 1, cv2.LINE_AA)
+    cv2.putText(body, "Equivalent Diameter (mm)", (left + plot_w // 2 - 76, ph - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (60, 68, 80), 1, cv2.LINE_AA)
+
+    return _make_panel(body, "2. Diameter Distribution (mm) & D10/D50/D90", panel_size)
+
+
+def _render_scatter_panel(
+    physical_metrics,
+    panel_size: Tuple[int, int],
+) -> np.ndarray:
+    pw, ph = panel_size
+    body = np.full((ph, pw, 3), 252, dtype=np.uint8)
+    left, right, top, bottom = 56, pw - 24, 30, ph - 42
+    plot_w = right - left
+    plot_h = bottom - top
+    cv2.rectangle(body, (left, top), (right, bottom), (215, 220, 228), 1)
+
+    if not physical_metrics:
+        return _make_panel(body, "3. Area (mm^2) vs. Circularity by Class", panel_size)
+
+    areas = [m.area_mm2 for m in physical_metrics]
+    a_min = max(0.0, min(areas) * 0.80)
+    a_max = max(areas) * 1.12
+    if a_max <= a_min:
+        a_max = a_min + 1.0
+
+    # Y-axis: circularity from 0.5 to 1.02
+    c_min, c_max = 0.50, 1.02
+    for c_tick in (0.5, 0.6, 0.7, 0.8, 0.9, 1.0):
+        y = int(round(bottom - ((c_tick - c_min) / (c_max - c_min)) * plot_h))
+        cv2.line(body, (left, y), (right, y), (236, 240, 246), 1)
+        cv2.putText(body, f"{c_tick:.1f}", (18, y + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (80, 88, 100), 1, cv2.LINE_AA)
+
+    # Legend in top-left inside plot
+    legend_items = [("REF", REFERENCE_COLOR), ("Large", SIZE_CLASS_COLORS["Large"]), ("Med", SIZE_CLASS_COLORS["Medium"]), ("Small", SIZE_CLASS_COLORS["Small"])]
+    lx = left + 8
+    for lname, lcol in legend_items:
+        cv2.circle(body, (lx + 5, top - 11), 4, lcol, -1, cv2.LINE_AA)
+        cv2.putText(body, lname, (lx + 13, top - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (60, 68, 80), 1, cv2.LINE_AA)
+        lx += 78
+
+    for m in physical_metrics:
+        px = int(round(left + ((m.area_mm2 - a_min) / (a_max - a_min)) * plot_w))
+        c_clamped = max(c_min, min(c_max, m.circularity))
+        py = int(round(bottom - ((c_clamped - c_min) / (c_max - c_min)) * plot_h))
+        col = REFERENCE_COLOR if m.is_reference else SIZE_CLASS_COLORS.get(m.size_class, (60, 180, 75))
+        cv2.circle(body, (px, py), 7 if m.is_reference else 6, col, -1, cv2.LINE_AA)
+        cv2.circle(body, (px, py), 7 if m.is_reference else 6, (40, 45, 55), 1, cv2.LINE_AA)
+        cv2.putText(body, f"#{m.particle_id}", (min(right - 22, px + 8), max(top + 12, py + 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (50, 56, 68), 1, cv2.LINE_AA)
+
+    for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+        val = a_min + frac * (a_max - a_min)
+        x = int(round(left + frac * plot_w))
+        cv2.line(body, (x, bottom), (x, bottom + 4), (110, 118, 130), 1)
+        tx = min(right - 38, max(left - 6, x - 16))
+        cv2.putText(body, f"{val:.0f}", (tx, bottom + 19), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (80, 88, 100), 1, cv2.LINE_AA)
+    cv2.putText(body, "Particle Area (mm^2)", (left + plot_w // 2 - 64, ph - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (60, 68, 80), 1, cv2.LINE_AA)
+
+    return _make_panel(body, "3. Area (mm^2) vs. Circularity by Class", panel_size)
+
+
+def _render_stats_card_panel(
+    calibration,
+    stats,
+    filter_report,
+    panel_size: Tuple[int, int],
+) -> np.ndarray:
+    pw, ph = panel_size
+    body = np.full((ph, pw, 3), 252, dtype=np.uint8)
+
+    y = 32
+    line_gap = 27
+    rows = [
+        ("Calibration Method", f"{calibration.method} (REF #{calibration.reference_id} = {calibration.reference_known_mm:.1f} mm)"),
+        ("Spatial Scale", f"{calibration.pixels_per_mm:.3f} px/mm  ({calibration.mm_per_pixel:.4f} mm/px)"),
+        ("Detected / Filtered", f"{stats.count} kept  |  {filter_report.rejected_count if filter_report else 0} noise/artifacts rejected"),
+        ("Mean Diameter", f"{stats.mean_diam_mm:.2f} +/- {stats.std_diam_mm:.2f} mm"),
+        ("Percentiles (D10 / D50 / D90)", f"{stats.d10_mm:.2f}  /  {stats.d50_mm:.2f}  /  {stats.d90_mm:.2f} mm"),
+        ("Min / Max Diameter", f"{stats.min_diam_mm:.2f} mm  -  {stats.max_diam_mm:.2f} mm"),
+        ("Total / Mean Area", f"{stats.total_area_mm2:.1f} mm^2  (mean {stats.mean_area_mm2:.1f} mm^2)"),
+        ("Mean Circularity / Solidity", f"{stats.mean_circularity:.3f}  /  {stats.mean_solidity:.3f}"),
+        ("Size Buckets (S / M / L)", f"Small: {stats.size_buckets.get('Small', 0)}   Med: {stats.size_buckets.get('Medium', 0)}   Large: {stats.size_buckets.get('Large', 0)}"),
+    ]
+
+    for idx, (k, v) in enumerate(rows):
+        if idx % 2 == 0:
+            cv2.rectangle(body, (14, y - 18), (pw - 14, y + 8), (242, 245, 250), cv2.FILLED)
+        cv2.putText(body, k, (22, y), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (75, 84, 98), 1, cv2.LINE_AA)
+        cv2.putText(body, v, (250, y), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (25, 32, 42), 1, cv2.LINE_AA)
+        y += line_gap
+
+    return _make_panel(body, "4. Calibration, Filtering & Distribution Summary", panel_size)
+
+
+def build_week3_analytics_dashboard(
+    calibrated_overlay: np.ndarray,
+    physical_metrics,
+    calibration,
+    stats,
+    filter_report=None,
+    panel_size: Tuple[int, int] = (620, 360),
+) -> np.ndarray:
+    """Assemble a crisp 2x2 Week 3 calibrated measurement & statistics dashboard."""
+    pad = 14
+    p1 = _make_panel(calibrated_overlay, "1. Calibrated Detection & Physical Scale Bar (mm)", panel_size)
+    p2 = _render_histogram_panel(physical_metrics, stats, panel_size)
+    p3 = _render_scatter_panel(physical_metrics, panel_size)
+    p4 = _render_stats_card_panel(calibration, stats, filter_report, panel_size)
+
+    ph, pw = p1.shape[:2]
+    grid = np.full((2 * ph + 3 * pad, 2 * pw + 3 * pad, 3), 232, dtype=np.uint8)
+    panels = [[p1, p2], [p3, p4]]
+    for r in range(2):
+        for c in range(2):
+            y = pad + r * (ph + pad)
+            x = pad + c * (pw + pad)
+            grid[y : y + ph, x : x + pw] = panels[r][c]
+    return grid

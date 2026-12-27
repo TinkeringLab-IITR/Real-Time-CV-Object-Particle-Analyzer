@@ -1,0 +1,40 @@
+{
+  "calibration": {
+    "pixels_per_mm": 5.8632301428350395,
+    "mm_per_pixel": 0.17055445132441474,
+    "reference_id": 1,
+    "reference_known_mm": 12.0,
+    "reference_diameter_px": 70.35876171402047,
+    "method": "reference_object"
+  },
+  "statistics": {
+    "count": 10,
+    "mean_diam_mm": 10.53191824034465,
+    "std_diam_mm": 1.3077383760435788,
+    "min_diam_mm": 7.252075054258097,
+    "max_diam_mm": 12.0,
+    "d10_mm": 9.128778175087605,
+    "d50_mm": 11.097323205553195,
+    "d90_mm": 11.394115949899726,
+    "mean_area_mm2": 88.46055869628927,
+    "total_area_mm2": 884.6055869628926,
+    "mean_circularity": 0.8606918749861882,
+    "mean_solidity": 0.9757737118472642,
+    "size_buckets": {
+      "Small": 3,
+      "Medium": 4,
+      "Large": 3
+    }
+  },
+  "filtering": {
+    "total_input": 10,
+    "rejected_count": 0,
+    "reasons": {
+      "too_small": 0,
+      "too_large": 0,
+      "low_circularity": 0,
+      "low_solidity": 0,
+      "border_touching": 0
+    }
+  }
+}
