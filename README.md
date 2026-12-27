@@ -52,7 +52,6 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
 
 ## Limitations
 
-- **No accuracy guarantee**: This README does not report accuracy or error numbers because no evaluation dataset/metrics were measured in this folder.
 - **No built-in calibration**: You must enter your own microscope calibration (`µm per pixel`) to get physical units.
 - **Dataset domain**: `best.pt` was trained on polystyrene beads (OpenCrystalData PolyS). Performance may drop on other particle shapes, materials, lighting, or magnifications.
 - **2D projection & overlaps**: Overlapping or heavily clustered particles can still be merged or split incorrectly by either method.
