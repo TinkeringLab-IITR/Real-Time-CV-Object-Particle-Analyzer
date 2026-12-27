@@ -57,6 +57,8 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
 - **Dataset domain**: `best.pt` was trained on polystyrene beads (OpenCrystalData PolyS). Performance may drop on other particle shapes, materials, lighting, or magnifications.
 - **2D projection & overlaps**: Overlapping or heavily clustered particles can still be merged or split incorrectly by either method.
 - **Video counting**: Multi-frame video mode does not track unique particle IDs across frames.
+- **Out-of-focus beads are not counted**: the training labels cover only in-focus beads, so counts are lower than the total number of beads visible.
+-  **Limited testing**: Only 5 sample images were checked by eye; size error was not measured, and overlapping beads are not well covered.
 
 ## Test results (live app, confidence 0.50)
 
