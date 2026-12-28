@@ -26,7 +26,9 @@ SHARE_OF = {"number": "particles", "volume": "volume"}
 
 def size_text(value: float, digits: int = 3) -> str:
     """Three digits that matter: 0.123, 1.23, 12.3, 123, 1,234. More would pretend to be exact."""
-    decimals = max(0, digits - 1 - math.floor(math.log10(value))) if value > 0 else 0
+    # Written as 1.00e+01, the exponent already belongs to the rounded number: 9.996 becomes 10.0.
+    exponent = int(f"{value:.{digits - 1}e}".split("e")[1])
+    decimals = max(0, digits - 1 - exponent) if value > 0 else 0
     return f"{value:,.{decimals}f}"
 
 

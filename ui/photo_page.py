@@ -96,7 +96,8 @@ def show_scale_bar_finder(photo: np.ndarray) -> None:
             "Drag over the scale bar to zoom in. Point at each end, and copy its x value into the "
             "panel on the left. Double-click to zoom out."
         )
-        figure = px.imshow(cv2.cvtColor(photo, cv2.COLOR_GRAY2RGB))
+        # JPEG, because a large photo as PNG can be over 100 MB to send to the browser.
+        figure = px.imshow(cv2.cvtColor(photo, cv2.COLOR_GRAY2RGB), binary_format="jpg")
         figure.update_traces(hovertemplate="x: %{x}, y: %{y}<extra></extra>")
         figure.update_layout(margin={"l": 0, "r": 0, "t": 0, "b": 0}, height=500)
         st.plotly_chart(figure, key="scale-bar-finder")

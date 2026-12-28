@@ -22,6 +22,13 @@ def test_sizes_are_written_with_three_digits(value, text):
     assert size_text(value) == text
 
 
+@pytest.mark.parametrize(
+    ("value", "text"), [(9.996, "10.0"), (99.96, "100"), (999.7, "1,000"), (0.09999, "0.100")]
+)
+def test_rounding_up_to_a_new_digit_does_not_add_one(value, text):
+    assert size_text(value) == text
+
+
 def test_uncertainties_can_use_fewer_digits():
     assert [size_text(value, 2) for value in (0.6161, 1.26, 12.3)] == ["0.62", "1.3", "12"]
 

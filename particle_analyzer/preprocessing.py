@@ -85,7 +85,11 @@ def to_grayscale(image: np.ndarray) -> np.ndarray:
 
     if image.dtype == np.uint16:
         # Many scientific cameras store 12 bits inside 16, so dividing by 256 would give an almost
-        # black image. Stretch the range that is really used instead.
+        # black image. Stretch the range that is really used instead. A camera can have a few stuck
+        # pixels that always give the highest value. The median removes them, so that they don't
+        # count as part of that range.
+        calm = cv2.medianBlur(image, 3)
+        image = np.clip(image, calm.min(), calm.max())
         image = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
     return image
 

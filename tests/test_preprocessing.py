@@ -182,6 +182,13 @@ def test_12_bit_camera_stored_in_16_bits():
     assert overlap(make_mask(image), truth.labels) > 0.97
 
 
+def test_stuck_camera_pixels_do_not_make_a_16_bit_photo_black():
+    truth = make_image()
+    image = truth.image.astype(np.uint16) * 16
+    image[50, 50] = image[200, 300] = 65535  # these two would claim 94% of the grey levels
+    assert overlap(make_mask(image), truth.labels) > 0.97
+
+
 @pytest.mark.parametrize(
     "not_an_image",
     [
