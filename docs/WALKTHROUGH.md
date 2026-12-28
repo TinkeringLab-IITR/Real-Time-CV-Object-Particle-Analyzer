@@ -2283,3 +2283,17 @@ gone after counting, the reference is empty. The other uses `tracemalloc`, which
    With an error you know that something is missing. A result that looks complete gets used.
 5. **How do you know that a test really tests the repair?**
    Run it with the old code. It must fail there and pass with the new code.
+
+## 29 December — A ± of exactly zero
+
+A live test with a video of equal circles showed "D50 31.0 px ± 0.0000000000000036 px". `np.std` of 500 equal numbers isn't
+always exactly 0: their average is rounded, so each number seems to be a tiny bit away from it. `percentile_uncertainty` now
+returns 0 if all 500 answers are the same, apart from rounding.
+
+The same test showed that Streamlit had downloaded the newest code but still ran the old one from its memory. After a
+change, **Manage app → ⋮ → Reboot app** makes sure that the new version runs.
+
+### Interview question
+**Why is `0.1 + 0.2 == 0.3` false in Python, and what do you do about it?**
+Floating-point numbers have about 16 digits, and 0.1 can't be written exactly with them. So don't compare results with
+`==`, but ask whether the difference is tiny compared with the numbers themselves.

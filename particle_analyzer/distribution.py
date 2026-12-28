@@ -183,7 +183,10 @@ def percentile_uncertainty(
         for _ in range(resamples)
     ]
     value = percentile(sizes, percent, weighting)
-    return Uncertainty(sampling=float(np.std(again)), scale=abs(value) * scale_uncertainty)
+    # Particles of one single size always give the same answer. np.std would then return a rounding
+    # error like 0.0000000000000036 instead of 0.
+    spread = 0.0 if np.ptp(again) <= 1e-9 * value else float(np.std(again))
+    return Uncertainty(sampling=spread, scale=value * scale_uncertainty)
 
 
 def _checked(diameters) -> np.ndarray:

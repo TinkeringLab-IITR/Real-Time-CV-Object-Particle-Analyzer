@@ -155,6 +155,12 @@ def test_scale_uncertainty_and_total():
     assert result.total == pytest.approx(0.3)
 
 
+def test_particles_of_one_size_have_a_spread_of_exactly_zero():
+    sizes = np.full(12, 31.022)
+    assert np.std(np.full(500, 31.022)) != 0  # the rounding error that once reached the page
+    assert percentile_uncertainty(sizes, 50).total == 0
+
+
 def test_the_same_seed_gives_the_same_uncertainty():
     sizes = np.random.default_rng(8).lognormal(3, 0.4, 100)
     assert percentile_uncertainty(sizes, 90, seed=1) == percentile_uncertainty(sizes, 90, seed=1)
