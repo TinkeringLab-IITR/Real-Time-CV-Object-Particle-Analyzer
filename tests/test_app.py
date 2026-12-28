@@ -1,5 +1,7 @@
 """Runs the real app without a browser, with Streamlit's own test tool."""
 
+import json
+
 import cv2
 import numpy as np
 import pytest
@@ -125,6 +127,15 @@ def test_known_scale_turns_pixels_into_microns(app):
     assert number_in(metric(app, "D50")) == pytest.approx(in_pixels / 2, rel=0.01)
     assert metric(app, "Span") == span  # a ratio, so the scale doesn't matter
     assert "Diameter (µm)" in app.dataframe[0].value.columns
+
+
+def test_very_small_particles_are_not_shown_as_zero(app):
+    # As under an electron microscope: 2 nanometres per pixel.
+    choose_scale(app, "I know the µm per pixel", **{"µm per pixel": 0.002})
+    table = app.dataframe[0]
+    assert 0 < table.value["Area (µm²)"].min() < 0.002  # was rounded to 0.001 before
+    shown = json.loads(table.proto.columns)["Area (µm²)"]
+    assert shown["type_config"]["format"] == "%.6g"
 
 
 @pytest.mark.parametrize(("left", "right"), [(100, 300), (300, 100)])

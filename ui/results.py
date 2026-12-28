@@ -120,7 +120,10 @@ def make_report(
 
 def show_table_and_downloads(table: pd.DataFrame, report: Report) -> None:
     with st.expander("Every particle"):
-        st.dataframe(table.round(3), hide_index=True)
+        # Six digits that matter, as in the CSV. Three decimals would show small areas in µm² as 0.
+        decimals = st.column_config.NumberColumn(format="%.6g")
+        columns = dict.fromkeys(table.select_dtypes("float"), decimals)
+        st.dataframe(table, hide_index=True, column_config=columns)
 
     name = Path(report.source.removeprefix("Example: ")).stem  # "photo", without ".png"
     csv_column, pdf_column = st.columns(2)

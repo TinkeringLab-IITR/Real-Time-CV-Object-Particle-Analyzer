@@ -12,6 +12,11 @@ from particle_analyzer.preprocessing import to_grayscale
 # use up the memory of the server. 40 megapixels is more than nearly all cameras take.
 MAX_PIXELS = 40_000_000
 
+# Keep 16-bit photos at 16 bits (to_grayscale then stretches them properly), and keep the colours.
+# Unlike IMREAD_UNCHANGED, these two also turn a phone photo the right way up: phones often save it
+# sideways, with a note in the file (EXIF) on how to turn it.
+HOW_TO_READ = cv2.IMREAD_ANYDEPTH | cv2.IMREAD_ANYCOLOR
+
 
 def read_photo(data: bytes) -> np.ndarray:
     """The photo in grey, 0 to 255. Raises ValueError with a readable message if that fails."""
@@ -19,8 +24,7 @@ def read_photo(data: bytes) -> np.ndarray:
         limit = MAX_PIXELS // 1_000_000
         raise ValueError(f"This photo is too large. The limit is {limit} megapixels")
     try:
-        # UNCHANGED keeps 16-bit photos at 16 bits. to_grayscale then stretches them properly.
-        image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), HOW_TO_READ)
     except cv2.error:  # an empty file, or an impossibly large picture
         image = None
     if image is None:

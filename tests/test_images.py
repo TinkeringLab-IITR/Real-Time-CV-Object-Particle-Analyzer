@@ -3,7 +3,7 @@ import io
 import cv2
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import ExifTags, Image, ImageOps
 
 from particle_analyzer.images import read_photo
 
@@ -27,6 +27,21 @@ def test_a_dim_16_bit_photo_uses_the_full_range():
     photo = read_photo(encode(GRADIENT.astype(np.uint16) * 10))
     assert photo.dtype == np.uint8
     assert (photo.min(), photo.max()) == (0, 255)
+
+
+@pytest.mark.parametrize("note", range(1, 9))  # the eight ways to turn and mirror a photo
+@pytest.mark.parametrize("kind", ["JPEG", "PNG", "TIFF"])
+def test_a_photo_saved_sideways_is_turned_the_right_way_up(kind, note):
+    photo = Image.fromarray(GRADIENT)
+    exif = photo.getexif()
+    exif[ExifTags.Base.Orientation] = note
+    file = io.BytesIO()
+    photo.save(file, kind, exif=exif)
+    expected = np.array(ImageOps.exif_transpose(Image.open(file)), dtype=int)
+
+    turned = read_photo(file.getvalue())
+    assert turned.shape == expected.shape
+    assert np.abs(turned - expected).max() < 10  # JPEG changes the brightness a little
 
 
 @pytest.mark.parametrize("data", [b"", b"this is a text file", encode(GRADIENT)[:20]])
