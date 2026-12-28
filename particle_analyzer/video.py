@@ -16,6 +16,7 @@ import numpy as np
 
 from particle_analyzer.analysis import Analysis
 from particle_analyzer.distribution import Weighting, percentile
+from particle_analyzer.measurement import Measurement
 from particle_analyzer.preprocessing import to_grayscale
 
 USUAL_FRAMES_PER_SECOND = 25.0  # if a video file doesn't say
@@ -84,8 +85,10 @@ def _open(source: str | int, message: str) -> cv2.VideoCapture:
 
 @dataclass(frozen=True)
 class CountedFrame:
+    """Only the measurements. The label image of one HD frame is 8 MB, too much to keep for each."""
+
     seconds: float
-    analysis: Analysis
+    particles: list[Measurement]
 
 
 @dataclass
@@ -107,12 +110,13 @@ class RunningDistribution:
             if same_view(self._last_view, view):
                 return False
         self._last_view = view
-        self.counted.append(CountedFrame(seconds, analysis))
+        self.counted.append(CountedFrame(seconds, analysis.particles))
         return True
 
     @property
     def diameters(self) -> np.ndarray:
-        return np.concatenate([frame.analysis.diameters for frame in self.counted] or [[]])
+        sizes = [particle.diameter for frame in self.counted for particle in frame.particles]
+        return np.array(sizes, dtype=float)
 
     def d50_so_far(self, weighting: Weighting) -> tuple[list[int], list[float]]:
         """After each counted frame: the number of particles, and D50 of all particles until then.
@@ -120,7 +124,7 @@ class RunningDistribution:
         When this stops moving, more frames would not change the result much.
         """
         diameters = self.diameters
-        totals = np.cumsum([len(frame.analysis.particles) for frame in self.counted]).tolist()
+        totals = np.cumsum([len(frame.particles) for frame in self.counted]).tolist()
         return totals, [percentile(diameters[:total], 50, weighting) for total in totals]
 
 

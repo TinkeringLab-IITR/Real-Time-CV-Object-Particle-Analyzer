@@ -39,21 +39,23 @@ class Run:
     """One measurement, from Start to Stop. Kept between the reruns of the page."""
 
     source: str
+    video_id: str  # two videos can have the same name, but not the same id
     settings: dict[str, str]  # as they were at the start, whatever is changed afterwards
     distribution: RunningDistribution
     picture: np.ndarray | None = None  # the last frame that was counted, for the report
+    stopped_early: bool = False  # MOST_FRAMES were reached, and there were more
 
 
 def video_page() -> None:
     source = st.sidebar.radio("Video", [EXAMPLE, UPLOAD])
     if source == EXAMPLE:
-        name, data = EXAMPLE, EXAMPLE_VIDEO.read_bytes()
+        name, video_id, data = EXAMPLE, EXAMPLE, EXAMPLE_VIDEO.read_bytes()
     else:
         upload = st.sidebar.file_uploader("Upload", type=["mp4", "mov", "avi", "mkv", "webm"])
         if upload is None:
             st.info("Upload a video in the panel on the left.")
             return
-        name, data = upload.name, upload.getvalue()
+        name, video_id, data = upload.name, upload.file_id, upload.getvalue()
 
     def frames(every_seconds: float) -> Iterator[Frame]:
         # OpenCV can only read videos from a file, not from memory.
@@ -64,7 +66,7 @@ def video_page() -> None:
             with closing(video_frames(str(path), every_seconds)) as opened:
                 yield from opened
 
-    _measure("video", name, frames)
+    _measure("video", name, video_id, frames)
 
 
 def camera_page() -> None:
@@ -75,10 +77,11 @@ def camera_page() -> None:
     number = st.sidebar.number_input(
         "Camera number", min_value=0, max_value=9, value=0, help="0 is the first camera."
     )
-    _measure("camera", f"Camera {number}", lambda every: camera_frames(number, every))
+    name = f"Camera {number}"
+    _measure("camera", name, name, lambda every: camera_frames(number, every))
 
 
-def _measure(page: str, source: str, frames) -> None:
+def _measure(page: str, source: str, video_id: str, frames) -> None:
     """The part that both pages share. `frames(every_seconds)` gives the frames one by one."""
     every_seconds = st.sidebar.number_input(
         "Look at a frame every (seconds)", min_value=0.1, value=0.5, step=0.1
@@ -103,6 +106,7 @@ def _measure(page: str, source: str, frames) -> None:
     if start:
         run = Run(
             source=source,
+            video_id=video_id,
             settings=method.describe()
             | {
                 "Smallest size measured": f"{min_diameter} pixels",
@@ -119,7 +123,7 @@ def _measure(page: str, source: str, frames) -> None:
             st.error(str(error))
 
     run = st.session_state.get(page)
-    if run is not None and run.source == source:
+    if run is not None and run.video_id == video_id:
         _show_results(run, calibration)
 
 
@@ -134,14 +138,15 @@ def _run(
     live = st.empty()  # one place on the page, whose content is replaced for every frame
     with closing(frames):  # also releases the camera when the page is run again
         for frame in frames:
+            if run.distribution.seen >= MOST_FRAMES:
+                run.stopped_early = True
+                break
             analysis = analyze(segment_photo(backend, frame.image), min_diameter)
             counted = run.distribution.add(frame.seconds, analysis)
             picture = draw_overlay(frame.image, analysis)
             if counted:
                 run.picture = picture
             _show_live(live, run, frame.seconds, picture, counted, calibration)
-            if run.distribution.seen >= MOST_FRAMES:
-                break
     live.empty()  # the full results come next
 
 
@@ -163,6 +168,11 @@ def _show_live(live, run: Run, seconds, picture, counted: bool, calibration) -> 
 def _show_results(run: Run, calibration: Calibration | None) -> None:
     distribution = run.distribution
     counted = distribution.counted
+    if run.stopped_early:
+        st.warning(
+            f"Stopped after {MOST_FRAMES} frames, the most for one run. What came after that is "
+            "not in the result. To cover a longer time, look at a frame less often."
+        )
     if not counted:
         if distribution.seen:
             st.warning("No particles to measure. Try another method in the left panel.")
@@ -186,7 +196,7 @@ def _show_results(run: Run, calibration: Calibration | None) -> None:
 
     tables = []
     for frame in counted:
-        table = particle_table(frame.analysis.particles, calibration)
+        table = particle_table(frame.particles, calibration)
         table.insert(0, "Time (s)", round(frame.seconds, 2))
         tables.append(table)
     report = make_report(

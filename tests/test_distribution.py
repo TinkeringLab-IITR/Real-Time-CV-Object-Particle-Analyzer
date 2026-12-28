@@ -1,4 +1,5 @@
 import math
+import tracemalloc
 
 import numpy as np
 import pytest
@@ -181,3 +182,12 @@ def test_whole_pipeline_from_image_to_microns():
     assert measured.count == truth.count
     for name in ("d10", "d50", "d90"):
         assert getattr(measured, name) == pytest.approx(getattr(truth, name), rel=0.02)
+
+
+def test_uncertainty_of_a_long_video_needs_little_memory():
+    sizes = np.random.default_rng(0).lognormal(3, 0.4, 20_000)
+    tracemalloc.start()
+    percentile_uncertainty(sizes, 50, resamples=100)
+    _, most = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert most < 5_000_000  # bytes. All draws in one table would be 16 million

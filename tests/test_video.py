@@ -1,5 +1,6 @@
 """Reading frames, and not counting the same particles twice."""
 
+import weakref
 from dataclasses import replace
 
 import cv2
@@ -153,6 +154,16 @@ def test_standing_still_counts_once_and_moving_on_counts_again(strip):
     assert run.add(3, there)
     assert (run.seen, len(run.counted)) == (4, 2)
     assert run.diameters.tolist() == [*here.diameters, *there.diameters]
+
+
+def test_the_label_images_of_counted_frames_are_not_kept(strip):
+    run = RunningDistribution(skip_same_view=False)
+    analysis = analyze(strip[:, :WIDTH].copy())
+    labels = weakref.ref(analysis.labels)
+    run.add(0, analysis)
+    del analysis
+    assert labels() is None  # gone from memory
+    assert len(run.diameters) > 0
 
 
 def test_skipping_can_be_switched_off(strip):

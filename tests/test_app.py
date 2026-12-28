@@ -9,6 +9,8 @@ from streamlit.testing.v1 import AppTest
 
 from particle_analyzer.synthetic import SyntheticSettings, make_image
 from particle_analyzer.yolo import YoloBackend, YoloUnavailable
+from ui import video_page
+from ui.video_page import EXAMPLE_VIDEO
 
 OWN_PHOTO = "My own photo"
 
@@ -234,6 +236,29 @@ def test_stop_keeps_what_was_counted(app):
     before = metric(app, "Particles measured")
     press(app, "Stop")
     assert metric(app, "Particles measured") == before
+
+
+def upload_video(at, data, name="clip.mp4"):
+    return at.file_uploader[0].set_value((name, data, "video/mp4")).run()
+
+
+def test_results_belong_to_one_video_and_not_to_its_name(app):
+    open_page(app, "Video")
+    widget(app.radio, "Video").set_value("My own video").run()
+    upload_video(app, EXAMPLE_VIDEO.read_bytes())
+    press(app, "Start")
+    assert int(metric(app, "Particles measured")) > 100
+    upload_video(app, b"another video with the same name")
+    assert not app.metric
+
+
+@pytest.mark.parametrize(("most", "stopped"), [(4, True), (5, False)])
+def test_says_so_when_a_video_is_too_long(app, monkeypatch, most, stopped):
+    monkeypatch.setattr(video_page, "MOST_FRAMES", most)
+    press(open_page(app, "Video"), "Start")  # five frames
+    assert not app.exception
+    assert metric(app, "Frames looked at") == str(most)
+    assert [f"Stopped after {most} frames" in w.value for w in app.warning] == [True] * stopped
 
 
 def test_file_that_is_no_video_gets_a_message(app):

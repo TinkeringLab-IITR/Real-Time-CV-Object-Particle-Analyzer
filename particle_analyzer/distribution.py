@@ -177,8 +177,11 @@ def percentile_uncertainty(
     """
     sizes = _checked(diameters)
     rng = np.random.default_rng(seed)
-    draws = rng.integers(0, sizes.size, size=(resamples, sizes.size))
-    again = [percentile(sizes[draw], percent, weighting) for draw in draws]
+    # One draw at a time. All 500 in one table would take 200 MB for the particles of a long video.
+    again = [
+        percentile(sizes[rng.integers(0, sizes.size, size=sizes.size)], percent, weighting)
+        for _ in range(resamples)
+    ]
     value = percentile(sizes, percent, weighting)
     return Uncertainty(sampling=float(np.std(again)), scale=abs(value) * scale_uncertainty)
 
