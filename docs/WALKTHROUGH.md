@@ -2159,3 +2159,48 @@ These are about the whole project.
 5. **Who wrote the code?**
    Most of it was written by Claude, an AI assistant, and the README says so. Then say truthfully what you did yourself: the
    choice of the project, the decisions noted in the roadmap, and what you studied. Be ready to explain any file you name.
+
+## Day 19 — Buffer, 28 December: two bugs
+
+This day is for looking for mistakes. Unusual files and settings were tried on purpose: photos with a rotation note, file names
+with `$` and in Hindi, one particle, 40 equal particles, and extremely small scales. Two things were wrong.
+
+### 1. Phone photos lay on their side
+
+A phone held upright often saves the photo sideways, and writes a note into the file (EXIF orientation) on how to turn it.
+`read_photo` ignored that note for JPEG and PNG. The sizes were right, because turning a photo doesn't change them. But a
+horizontal scale bar stood upright, and the app asks for the *x* values of its ends, which were then the same.
+
+The cause was one word: `cv2.IMREAD_UNCHANGED` really means unchanged, sideways included. The two flags in `HOW_TO_READ`
+(`images.py`) also keep 16-bit photos and colours as they are, but follow the note. The test tries all eight possible notes
+in JPEG, PNG and TIFF, and compares with Pillow, a second program that knows the rule.
+
+`dataset.py` still reads its photos unchanged, on purpose: the outlines drawn by hand belong to the pixels as they are in the
+file.
+
+### 2. Very small particles had an area of 0
+
+The table on the page was rounded to three decimals. At 2 nanometres per pixel, an area of 0.0029 µm² became 0.003, and
+smaller ones became 0. The CSV file was always right. The table now shows six digits that matter, like the CSV.
+
+### Known limit
+
+A Hindi file name shows empty boxes in the PDF, because the font that comes with matplotlib has no Devanagari letters. The
+report itself is complete.
+
+### Interview questions for Day 19
+
+1. **What is EXIF?**
+   Notes that a camera writes into the photo file: date, camera, and which side is up. The pixels themselves don't know
+   that.
+2. **Why did no earlier test find the rotation bug?**
+   All test photos were made by a program or came from a dataset, and none of them had such a note. A test only finds what
+   somebody thought of.
+3. **Did the first bug make the sizes wrong?**
+   No. A particle has the same area and length whichever way it is turned. It only made the scale bar impossible to read off.
+4. **What is the difference between three decimals and three significant digits?**
+   0.00123 with three decimals is 0.001, with three significant digits it stays 0.00123. For sizes that can be nanometres or
+   millimetres, only the second one works.
+5. **Why compare with a second library in a test?**
+   Otherwise my own understanding of the eight notes would be tested against itself. Two independent programs rarely make
+   the same mistake.
