@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+runs/
+datasets/
+particle_yolo_dataset/
+*.pt
+!weights/best.pt
+.env
