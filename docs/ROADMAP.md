@@ -54,5 +54,5 @@ segment every particle → measure it in microns → plot the distribution → e
 - [x] **Day 16 (26 Dec):** Deploy to Streamlit Community Cloud. Done early, on 24 Dec: https://particle-size-analyzer.streamlit.app (both methods; YOLO runs with ONNX Runtime since 25 Dec)
 - [x] **Day 17 (26 Dec):** README written as a client report: problem, method, validation, limitations. With two new checks: D10/D50/D90 on real photos, and whether the ± is honest
 - [x] **Day 18 (27 Dec):** Walkthrough doc final pass + demo script. The script is docs/DEMO_SCRIPT.md, and a test checks its numbers
-- [ ] **Day 19 (28 Dec):** Buffer / final fixes (28–31 Dec). 28 Dec: phone photos are turned the right way up, and very small areas are no longer shown as 0
+- [ ] **Day 19 (28 Dec):** Buffer / final fixes (28–31 Dec). 28 Dec: phone photos are turned the right way up, and very small areas are no longer shown as 0. Also: long videos need far less memory and say when they were cut short, two videos with the same name are kept apart, and stuck camera pixels no longer spoil 16-bit photos
 - [ ] **Day 20 (3 Jan):** Record 2-minute demo video; submit before the 4 Jan deadline

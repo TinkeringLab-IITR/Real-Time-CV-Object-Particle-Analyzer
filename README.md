@@ -39,7 +39,7 @@ list of sizes typed into a table doesn't say how uncertain it is.
   cumulative curve.
 - **Downloads:** a CSV table with every particle, and a PDF page with the photo, the charts, the numbers and all settings.
 - **Photos** up to 40 megapixels, grey or colour, also 16 bit. **Videos and a live camera:** the distribution grows while
-  you watch, and views that were already counted are skipped.
+  you watch, and views that were already counted are skipped. One run looks at no more than 500 frames.
 
 <img src="docs/images/report.png" alt="The PDF report" width="420">
 

@@ -275,7 +275,7 @@ until nothing changes
 splits in half. So if the two groups differ by less than 10 grey levels, the answer is "no particles".
 
 **16-bit images are stretched, not divided.** Many scientific cameras store 12-bit numbers in 16-bit
-files. Dividing by 256 would make them almost black.
+files. Dividing by 256 would make them almost black. Single stuck pixels are left out of the stretching (Day 19, part 2).
 
 **The light is worked out on a small copy** (256 pixels on the shorter side). Light changes slowly, so
 nothing is lost, and a 12-megapixel image takes about 0.4 seconds.
@@ -2204,3 +2204,82 @@ report itself is complete.
 5. **Why compare with a second library in a test?**
    Otherwise my own understanding of the eight notes would be tested against itself. Two independent programs rarely make
    the same mistake.
+
+---
+
+## Day 19, part 2 — Buffer, 28 December: long videos and stuck pixels
+
+In part 1, unusual *files* were tried. This time the code was read with one question: what happens with much more data, or
+with a camera that isn't perfect? Each suspicion was first shown to be a real fault, and only then repaired.
+
+### 1. A long video could fill the memory of the server
+
+Two places kept far more than they needed:
+
+| Where | Before | Now |
+|---|---|---|
+| `CountedFrame` (`video.py`) | The label image of every counted frame: 8 MB each in HD, so up to 4 GB for 500 frames | Only the list of measurements |
+| `percentile_uncertainty` (`distribution.py`) | All 500 bootstrap draws in one table: 203 MB for 50,000 particles | One draw at a time: 3 MB |
+
+The 4 GB is worked out (500 × 8.3 MB), the other numbers were measured. The limit of 500 frames was there to protect the
+memory, but nobody had multiplied it by the size of a frame.
+
+**No result changed.** The random generator gives the same numbers one row at a time as in one table, so every ± in the README
+is still the same.
+
+### 2. A video that was too long was cut short without a word
+
+After 500 frames the run stopped, and the page showed a result as if that were the whole video. Now a warning says so, and
+says what to do: look at a frame less often. The check is at the *start* of the loop, so that a video of exactly 500
+frames gets no false warning.
+
+### 3. Two videos with the same name
+
+The page keeps a result while you change the scale, and used the file name to know which video it belongs to. Phones and
+cameras repeat names, so a second `clip.mp4` showed the result of the first. Now each upload has its own `video_id`, which
+Streamlit gives to every upload (`file_id`).
+
+### 4. One stuck pixel made a 16-bit photo black
+
+A 16-bit photo is stretched so that its darkest pixel becomes 0 and its brightest 255 (Day 3). A camera with a 12-bit
+sensor uses values up to 4095. If one broken pixel always gives 65535, everything else is squeezed into the lowest 6%, and
+the app found 0 of 70 particles. Now a small median filter (3 × 3) runs first, only to find the darkest and the brightest
+value. The photo itself is not blurred by it.
+
+### 5. Two small ones
+
+- **`size_text` wrote 99.96 as "100.0"**, with four digits instead of three. It counted the digits before rounding. Now it
+  counts them after.
+- **The picture for finding the scale bar** is sent to the browser as JPEG. For a noisy photo of 40 megapixels that is 7 MB
+  instead of 48 MB, and it takes 0.2 instead of 3 seconds. The particles are still measured on the original.
+
+### How the tests build confidence
+
+There are 10 new tests. Eight of them were also run with the old code, and failed there. A test that passes before the repair
+would prove nothing about it. The other two check that nothing else changed, for example that a video which just fits
+gets no warning.
+
+Two tests are about memory. One uses `weakref`, a way to look at an object without keeping it alive: if the label image is
+gone after counting, the reference is empty. The other uses `tracemalloc`, which notes the most memory that Python used.
+
+### Known limits
+
+- A **scale bar drawn into a 16-bit photo** at 65535 is larger than a stuck pixel, so the median keeps it, and the particles
+  are squeezed as before. Save such a photo with 8 bits first.
+- The new memory use was measured in the functions, not on the free server with a real long video.
+
+### Interview questions for Day 19, part 2
+
+1. **Why did the limit of 500 frames not protect the memory?**
+   It limited the *number* of frames, not their size. 500 label images of 8 MB are 4 GB. A limit is only worth something
+   if you multiply it out.
+2. **How can the bootstrap use 70 times less memory and give exactly the same answer?**
+   It needs only one draw at a time: draw, work out D50, keep that one number, forget the draw. The random numbers come in
+   the same order, so the answers are the same.
+3. **Why a median, and not simply "ignore the brightest 0.1%"?**
+   In a photo with few small bright particles, those particles could *be* the brightest 0.1%. The median looks at
+   neighbours instead: a single wild pixel goes, a particle of several pixels stays.
+4. **Why is a silent limit worse than an error?**
+   With an error you know that something is missing. A result that looks complete gets used.
+5. **How do you know that a test really tests the repair?**
+   Run it with the old code. It must fail there and pass with the new code.
