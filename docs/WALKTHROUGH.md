@@ -2297,3 +2297,47 @@ change, **Manage app → ⋮ → Reboot app** makes sure that the new version ru
 **Why is `0.1 + 0.2 == 0.3` false in Python, and what do you do about it?**
 Floating-point numbers have about 16 digits, and 0.1 can't be written exactly with them. So don't compare results with
 `==`, but ask whether the difference is tiny compared with the numbers themselves.
+
+## Day 19, part 3 — Buffer, 29 December: 32-bit TIFF photos from ImageJ
+
+This time about 30 unusual photos were tried: with a palette, one bit, transparent, CMYK, several pages, cut off in the middle,
+one pixel in size, 3000 × 4 pixels. One common kind failed. ImageJ saves a photo as a **32-bit TIFF** after a calculation
+such as "subtract background". The app offers TIFF, but answered "Expected a non-empty image with 8 or 16 bits per channel",
+which was meant for programmers.
+
+### How it works
+
+An 8-bit photo has whole numbers from 0 to 255. A 32-bit photo can have any number: 0 to 1, below zero, or NaN ("not a
+number"). There is no fixed "white", so `_stretch_to_16_bits` in `images.py` uses the photo's own range: the darkest value
+becomes 0 and the brightest 65535. From there it is an ordinary 16-bit photo and takes the way that was tested before,
+including the protection against stuck pixels. Pixels without a number count as the darkest ones.
+
+**Why not straight to 8 bits?** With only 256 steps, one stuck pixel would squeeze everything else into a few of them, and
+the detail would be gone before `to_grayscale` could help. With 65536 steps enough is left.
+
+### How the tests build confidence
+
+A drawn photo is saved in six ways (0 to 1, negative, tiny, whole
+numbers with 16 and 32 bits ...), and each must come back as the same photo saved with 16 bits, up to 1 grey level. Three more
+tests cover NaN, a photo of only NaN, and a photo of a single value. With the old code, all nine fail.
+
+### Known limits
+
+- **A cut-out photo with a transparent background** is read with the colour that is hidden behind the transparency, which is
+  usually black. Black particles on it can't be found. Save such a photo with a white background.
+- These files were made by a program for the test. No file from ImageJ itself was tried.
+
+### Interview questions for Day 19, part 3
+
+1. **What is the difference between an 8-bit, a 16-bit and a 32-bit photo?**
+   How many brightness steps a pixel can have: 256, 65536, or practically any number, also with decimals.
+2. **What is NaN, and why is it dangerous?**
+   "Not a number", the result of something like 0 divided by 0. Every comparison with it is false, and the minimum of numbers
+   with one NaN is NaN. So `np.isfinite` finds them first.
+3. **Does stretching the brightness change the sizes?**
+   No. Every pixel stays where it is, and darker stays darker. Only the contrast changes.
+4. **Why `float32` and not `float64`?**
+   It needs half the memory. For a photo of 40 megapixels that is 160 MB instead of 320, on a small free server.
+5. **How do you look for bugs that no test has found?**
+   List what a user might really do or upload, especially what the page itself offers, and try each one. Then look at the
+   ones that fail, and also at the wording of the message.
