@@ -212,9 +212,10 @@ automatically. It tries every value from 0 to 255, splits the pixels into two gr
 value where each group is as uniform as possible inside (the smallest variance within the groups).
 
 **Clean up.** *Opening* shrinks everything by a pixel and grows it back. A speck vanishes while
-shrinking and has nothing to grow back from; a particle returns to its size. Then holes are filled by
-finding the outer outlines and painting them solid, because clear crystals often have a bright spot in
-the middle.
+shrinking and has nothing to grow back from; a particle returns to its size. Then holes are filled,
+because clear crystals often have a bright spot in the middle. A hole is a black area that doesn't reach
+the edge of the photo. (Since 30 December there is one more step, `find_view`, for photos with a black
+surround: see *Day 19, part 4*.)
 
 ### The main decision: what to do about uneven light
 
@@ -1231,7 +1232,7 @@ python -m scripts.compare_backends data/raw/powder-sem    # the tables below, on
 
 | Method | Found | Correct | F1 | Size error | Count error | D50 error | Time |
 |---|---|---|---|---|---|---|---|
-| Classical, default | 22.8% | 20.1% | 0.21 | 16.3% | 47.9% | 60.3% | 0.46 s |
+| Classical, default | 22.8% | 21.0% | 0.22 | 16.3% | 50.0% | 60.3% | 0.46 s |
 | Classical, tuned | 51.9% | 56.5% | 0.54 | 5.0% | 36.6% | 34.1% | 0.39 s |
 | YOLOv8-seg | 94.1% | 87.0% | 0.90 | 2.5% | 10.8% | 2.3% | 0.19 s |
 
@@ -1249,7 +1250,7 @@ python -m scripts.compare_backends data/raw/powder-sem    # the tables below, on
 
 | Method | Found | Correct | F1 | Size error | Count error | D50 error |
 |---|---|---|---|---|---|---|
-| Classical, default | 21.7% | 5.2% | 0.08 | 16.3% | 395.4% | 91.5% |
+| Classical, default | 21.7% | 5.3% | 0.09 | 16.3% | 395.4% | 91.5% |
 | Classical, tuned | 49.9% | 36.1% | 0.42 | 5.0% | 63.6% | 56.7% |
 | YOLOv8-seg | 90.2% | 82.9% | 0.86 | 2.5% | 12.0% | 3.0% |
 
@@ -2341,3 +2342,91 @@ tests cover NaN, a photo of only NaN, and a photo of a single value. With the ol
 5. **How do you look for bugs that no test has found?**
    List what a user might really do or upload, especially what the page itself offers, and try each one. Then look at the
    ones that fail, and also at the wording of the message.
+
+## Day 19, part 4 — Buffer, 30 December: photos through an eyepiece, and three smaller faults
+
+A phone held to a microscope takes a round picture with black around it. The app turned such a photo into **one particle of
+453 pixels**, without a warning. A photo with a black frame gave no particles at all.
+
+### 1. The black surround
+
+It did damage in two places of the classical method:
+
+| Step | What went wrong | Repair |
+|---|---|---|
+| `clean_mask` | The black ring counts as particle. The whole view inside it is then a "hole", and was filled | A hole larger than a quarter of the photo is not filled |
+| `flatten_light`, `otsu_threshold` | Otsu looks for two groups, but now there are three: black, particles, background. The cut-off moves towards black | `find_view` finds the surround, and both steps only look at the rest |
+
+**The first repair alone looked like success, and wasn't.** All particles were found again. Only a comparison with
+the known sizes showed that they came out too small:
+
+| Drawn photo (D of 123 particles, middle error) | Only the first repair | Both |
+|---|---|---|
+| Black frame | -4.4% | -0.1% |
+| Eyepiece, whole circle visible | -8.7% | -0.1% |
+| Eyepiece, circle cut by the photo | -6.2% | -0.1% |
+| Eyepiece with a soft edge | not measured | +0.4 to +0.6% |
+
+**How `find_view` works.** Black areas that are connected with a corner of the photo *may* be a surround. Three checks follow:
+
+1. **Is it large enough to matter?** At least 2% of the photo.
+2. **Is the rest a simple shape?** Stretch a rubber band around it (its *convex hull*). A disc or rectangle fills the band. Bright
+   grains on a black background don't, because the background runs in between them.
+3. **Does it end with a jump?** Just beside it, the photo must be twice as bright as the limit. A badly lit corner fades slowly.
+
+The third check was added because the old tests failed: with 80% uneven light, a dark corner was taken for a surround. That is
+what old tests are for.
+
+**What still doesn't work by itself:** with *Find out automatically*, the round bright view may be taken for one large
+bright particle. A bright disc on black could really be one, so the program can't know. The page now warns when one particle
+covers more than a quarter of the photo, and says what to choose.
+
+### 2. The box for the scale showed another number than you typed
+
+`0.00125` µm per pixel (an electron microscope) was shown as `0.0013`. The calculation used the right number, but whoever checked
+the box had to think that it was wrong. Now it shows six digits that matter instead of four decimals (`ui/inputs.py`).
+
+### 3. A video result could belong to other settings
+
+A video is only measured when you press Start. If you then changed the method or the smallest size, the old numbers stayed, next to
+the new settings. Now a note says so. It compares `run.settings`, saved at the start, with what is chosen now. The scale is not part
+of it, because that is applied to the finished result at once.
+
+### 4. A video without a single picture gave no answer
+
+Some damaged files can be opened but contain no frame. The page then showed nothing at all. Now there is a message.
+
+### How the tests build confidence
+
+17 new tests. Seven were also run with the code from before this part, and all seven failed there. Others check that
+`find_view` stays out of the way: normal photos, a shadow in a corner, bright grains on black, and photos of a single brightness. An all-black photo
+crashed the first version of `find_view`.
+
+The table of ten difficult photos (Day 14) is exactly the same as before, and so are both rows that the README quotes from Day 9.
+In the row *Classical, default* of Day 9, three numbers moved a little, and they were updated there: on a few of those photos
+the automatic choice between dark and bright is wrong anyway.
+
+### Known limits
+
+- These photos were drawn. No real photo through an eyepiece was tried.
+- A surround that is grey instead of nearly black is not recognised, and then the sizes can come out several percent too small.
+  Cropping the photo to a rectangle inside the view is always the safest.
+- YOLO was not changed. It was never trained with such photos.
+
+### Interview questions for Day 19, part 4
+
+1. **Why does a black frame make the particles smaller?**
+   Otsu puts its cut-off between two groups. Black pixels pull the darker group down, and the cut-off with it. The edge of a
+   particle is a slope from dark to bright, so a lower cut-off meets it further inside.
+2. **What is a convex hull?**
+   The shape of a rubber band stretched around something. Area divided by the area of the hull says how ragged a shape is: 1
+   for a disc, much less for a star.
+3. **How did you find out that the first repair wasn't enough?**
+   By measuring sizes, not only counting particles. The number of particles was right, so counting alone would have
+   hidden it.
+4. **Why a warning, and not a better automatic choice?**
+   One bright disc on black and a round view on black are the same picture. If the photo doesn't contain the answer, the user
+   has to give it.
+5. **You changed a central step. How do you know that you broke nothing?**
+   The old tests with known answers, and a comparison of about 2,000 masks from the old and the new code. 44 differ, all from
+   photos of bright grains that were treated as dark ones.

@@ -149,6 +149,8 @@ Ten kinds of difficulty, one at a time (`scripts/stress_test.py`; full table in 
 **In the photo**
 
 - **Out of focus** means sizes that are too large (9% in the test). The app can't tell, so check the sharpness yourself.
+- **Photos through an eyepiece** (a round view with black around it) need *Dark particles* or *Bright particles* chosen by
+  hand. This was only tested with drawn photos. Cropping to a rectangle inside the view is safer.
 - **Particles under 10 pixels** are measured badly. The app shows a warning.
 - **Heavy overlap** hides about 1 in 6 particles from the classical method, and more from YOLO.
 - **Classical** cuts rough, shaded grains to pieces: on one real photo of copper powder it found only 13%.
