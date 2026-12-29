@@ -1,5 +1,15 @@
 ## Development Progress
 
+### Week 2 - Particle instance segmentation
+
+YOLOv8s-seg reached 91.95% instance F1 and a mean absolute count error of
+2.20 particles per image on 99 held-out EMPS microscope images. On 73 validation
+images, mean count error fell from 15.22 with automatic-polarity Watershed
+to 2.14 with YOLO. Each detected mask produces a row of pixel measurements.
+
+See the [Week 2 results and setup](docs/week2.md) for the training split,
+mask matching, limitations, image inference and video-frame example.
+
 ### Week 1 — Classical Computer Vision Pipeline
 
 Implemented an OpenCV-based image processing pipeline for detecting,
