@@ -92,8 +92,10 @@ def choose_calibration() -> Calibration | None:
         return None
     try:
         if choice == KNOWN_SCALE:
+            # %.6g shows six digits that matter. With four decimals, 0.00125 (an electron
+            # microscope: 1.25 nanometres) would be shown as 0.0013.
             scale = st.sidebar.number_input(
-                "µm per pixel", min_value=0.0, value=None, format="%.4f", placeholder="e.g. 0.5"
+                "µm per pixel", min_value=0.0, value=None, format="%.6g", placeholder="e.g. 0.5"
             )
             percent = st.sidebar.number_input(
                 "Uncertainty of the scale (%)", min_value=0.0, value=1.0, step=0.5

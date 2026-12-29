@@ -140,6 +140,12 @@ def test_very_small_particles_are_not_shown_as_zero(app):
     assert shown["type_config"]["format"] == "%.6g"
 
 
+def test_a_scale_in_nanometres_is_shown_as_typed(app):
+    choose_scale(app, "I know the µm per pixel", **{"µm per pixel": 0.00125})
+    # The page shows the number in this format. With %.4f it was 0.0013, another scale.
+    assert widget(app.number_input, "µm per pixel").proto.format % 0.00125 == "0.00125"
+
+
 @pytest.mark.parametrize(("left", "right"), [(100, 300), (300, 100)])
 def test_scale_bar_gives_the_scale(app, left, right):
     in_pixels = number_in(metric(app, "D50"))
@@ -231,6 +237,18 @@ def test_results_stay_when_the_scale_is_filled_in_afterwards(app):
     assert number_in(metric(app, "D50")) == pytest.approx(in_pixels / 2, rel=0.01)
 
 
+def test_says_so_when_the_result_belongs_to_other_settings(app):
+    press(open_page(app, "Video"), "Start")
+    choose_scale(app, "I know the µm per pixel", **{"µm per pixel": 0.5})
+    assert not app.info  # the scale is used at once, without measuring again
+    widget(app.number_input, "Ignore particles smaller than (pixels)").set_value(25).run()
+    assert "have changed since" in app.info[0].value
+    before = int(metric(app, "Particles measured"))
+    press(app, "Start")
+    assert not app.info
+    assert int(metric(app, "Particles measured")) < before
+
+
 def test_stop_keeps_what_was_counted(app):
     press(open_page(app, "Video"), "Start")
     before = metric(app, "Particles measured")
@@ -269,6 +287,13 @@ def test_file_that_is_no_video_gets_a_message(app):
     press(app, "Start")
     assert not app.exception
     assert "can't be read as a video" in app.error[0].value
+
+
+def test_video_without_a_single_picture_gets_a_message(app, monkeypatch):
+    monkeypatch.setattr(video_page, "video_frames", lambda path, every: (f for f in ()))
+    press(open_page(app, "Video"), "Start")
+    assert not app.exception
+    assert "No picture could be read from this video" in app.error[0].value
 
 
 class PretendCamera:
@@ -317,6 +342,18 @@ def test_tiny_particles_are_a_warning(app):
     tiny = SyntheticSettings(particle_count=80, median_diameter=8)
     upload(app, make_image(tiny, seed=0).image)
     assert "less than 10 pixels" in app.warning[0].value
+
+
+def test_photo_through_an_eyepiece(app):
+    photo = make_image(SyntheticSettings(uneven_light=0.3)).image
+    view = cv2.circle(np.zeros_like(photo), (320, 240), 225, 255, cv2.FILLED)
+    upload(app, np.where(view > 0, photo, 0).astype(np.uint8))
+    # The automatic way takes the bright, round view for one large particle, and the page says so.
+    assert "more than a quarter" in app.warning[0].value
+    app.selectbox[0].set_value("Dark particles, bright background").run()
+    assert not app.exception
+    assert not any("more than a quarter" in warning.value for warning in app.warning)
+    assert int(metric(app, "Particles measured")) > 10
 
 
 def test_large_photo_keeps_its_own_pixels(app):

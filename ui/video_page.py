@@ -103,27 +103,34 @@ def _measure(page: str, source: str, video_id: str, frames) -> None:
     start = start_column.button("Start", type="primary", width="stretch")
     stop_column.button("Stop", width="stretch")
 
+    settings = method.describe() | {
+        "Smallest size measured": f"{min_diameter} pixels",
+        "Frames": f"one every {every_seconds:g} s, "
+        + ("repeated views skipped" if skip else "all counted"),
+        "Picture": "the last frame that was counted",
+    }
     if start:
         run = Run(
             source=source,
             video_id=video_id,
-            settings=method.describe()
-            | {
-                "Smallest size measured": f"{min_diameter} pixels",
-                "Frames": f"one every {every_seconds:g} s, "
-                + ("repeated views skipped" if skip else "all counted"),
-                "Picture": "the last frame that was counted",
-            },
+            settings=settings,
             distribution=RunningDistribution(skip_same_view=skip),
         )
         st.session_state[page] = run  # before the loop, so that Stop doesn't lose it
         try:
             _run(run, frames(every_seconds), method, min_diameter, calibration)
+            if not run.distribution.seen:  # it could be opened, but held no picture
+                raise ValueError(f"No picture could be read from this {page}")
         except (ValueError, YoloUnavailable) as error:
             st.error(str(error))
 
     run = st.session_state.get(page)
     if run is not None and run.video_id == video_id:
+        if run.settings != settings:
+            st.info(
+                "The settings on the left have changed since this measurement. Press Start to "
+                "measure again with the new ones."
+            )
         _show_results(run, calibration)
 
 
