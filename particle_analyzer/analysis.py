@@ -10,6 +10,9 @@ from particle_analyzer.measurement import Measurement, measure_particles
 # particles of 8 pixels came out 6% too small.
 FEW_PIXELS = 10
 
+# A "particle" that covers more of the photo than this is probably the background or a frame.
+HUGE_PART = 0.25
+
 
 @dataclass(frozen=True)
 class Analysis:
@@ -48,6 +51,12 @@ def size_warnings(analysis: Analysis, scale: float = 1.0) -> list[str]:
         warnings.append(
             f"Most particles are less than {FEW_PIXELS} pixels wide, too few to measure them well. "
             "Take the photo with more magnification, or crop it to a smaller part."
+        )
+    if any(particle.area > HUGE_PART * analysis.labels.size for particle in analysis.particles):
+        warnings.append(
+            "One particle covers more than a quarter of the photo. That is probably the "
+            "background, inside a dark frame or the round view of an eyepiece. Look at the "
+            "outlines. Crop the photo, or choose dark or bright particles in the left panel."
         )
     if analysis.cut_off_count > measured:
         warnings.append(

@@ -33,6 +33,15 @@ def test_what_counts_is_the_size_in_the_shrunken_photo():
     assert "less than 10 pixels" in warning
 
 
+def test_a_particle_as_large_as_the_view_gives_a_warning():
+    labels = np.zeros((100, 100), dtype=np.int32)
+    labels[20:69, 20:70] = 1  # 24.5% of the photo
+    assert size_warnings(analyze(labels)) == []
+    labels[20:71, 20:70] = 1  # 25.5%
+    [warning] = size_warnings(analyze(labels))
+    assert "more than a quarter" in warning
+
+
 @pytest.mark.parametrize("inside", [0, 2])
 def test_mostly_cut_off_particles_give_a_warning(inside):
     [warning] = size_warnings(squares(20, inside=inside, cut_off=3))

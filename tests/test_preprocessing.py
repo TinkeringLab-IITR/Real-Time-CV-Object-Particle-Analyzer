@@ -6,6 +6,7 @@ from particle_analyzer.preprocessing import (
     PreprocessSettings,
     ThresholdMethod,
     clean_mask,
+    find_view,
     has_dark_particles,
     make_mask,
     to_grayscale,
@@ -158,6 +159,57 @@ def test_clean_mask_drops_specks_and_keeps_particles():
     cleaned = clean_mask(mask | particle, opening_size=3)
     assert not cleaned[:10, :10].any()
     assert overlap(cleaned, particle) > 0.98
+
+
+def test_a_small_hole_is_filled_and_an_open_bay_is_not():
+    ring = cv2.circle(np.zeros((100, 100), np.uint8), (50, 50), 20, 255, thickness=6)
+    assert clean_mask(ring, opening_size=3)[50, 50] == 255
+    ring[50:, 47:54] = 0  # cut it open: now the middle is connected to the background
+    assert clean_mask(ring, opening_size=3)[50, 50] == 0
+
+
+def black_frame(image):
+    framed = image.copy()
+    framed[:12] = framed[-12:] = framed[:, :12] = framed[:, -12:] = 0
+    return framed
+
+
+def eyepiece(image):
+    """What a phone sees through a microscope: a round view, and black around it."""
+    height, width = image.shape
+    view = cv2.circle(np.zeros_like(image), (width // 2, height // 2), 225, 255, cv2.FILLED)
+    return np.where(view > 0, image, 0).astype(np.uint8)
+
+
+@pytest.mark.parametrize("surround", [black_frame, eyepiece])
+def test_a_black_surround_does_not_swallow_the_view(surround):
+    truth = make_image(SyntheticSettings(uneven_light=0.3))
+    mask = make_mask(surround(truth.image), PreprocessSettings(dark_particles=True))
+    middle = (slice(100, 380), slice(180, 460))  # inside the view in both cases
+    # 0.92 and 0.83 as long as the black pixels took part in choosing the cut-off.
+    assert overlap(mask[middle], truth.labels[middle]) > 0.97
+
+
+def test_view_is_found_only_where_there_is_a_surround():
+    image = make_image().image
+    assert find_view(image).all()
+    assert find_view(eyepiece(image)).mean() == pytest.approx(np.pi * 225**2 / image.size, abs=0.01)
+
+
+def test_a_shadow_in_a_corner_is_no_surround():
+    assert find_view(make_image(SyntheticSettings(uneven_light=0.8)).image).all()
+
+
+def test_black_background_between_bright_grains_is_no_surround():
+    bright = make_image(SyntheticSettings(background=5, particle_brightness=170)).image
+    assert find_view(bright).all()
+
+
+@pytest.mark.parametrize("brightness", [0, 255])
+@pytest.mark.parametrize("shape", [(50, 50), (3, 400), (1, 1)])
+def test_photo_of_one_brightness_has_no_particles(brightness, shape):
+    settings = PreprocessSettings(dark_particles=True)
+    assert not make_mask(np.full(shape, brightness, np.uint8), settings).any()
 
 
 # --- Kinds of image files ---------------------------------------------------------------------
