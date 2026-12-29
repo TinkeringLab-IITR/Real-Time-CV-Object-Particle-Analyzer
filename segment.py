@@ -8,6 +8,7 @@ Finds particles in an image using two methods:
 Both functions return:
 - masks: a list of 2D True/False arrays (one mask per particle)
 - confidences: a list of confidence scores (None for watershed)
+- classes: a list of class names ("sharp")
 """
 
 import cv2
@@ -20,8 +21,13 @@ def load_model(model_path="best.pt"):
     return YOLO(model_path)
 
 
+def _map_class_name(cls_id, model_names):
+    """Map detections to "sharp" (one-class models like best.pt)."""
+    return "sharp"
+
+
 def segment_yolo(image_rgb, model, conf=0.25, imgsz=1024):
-    """Run YOLOv8n-seg on an RGB image and return particle masks and scores."""
+    """Run YOLOv8n-seg on an RGB image and return masks, scores, and classes."""
     height, width = image_rgb.shape[:2]
 
     # OpenCV/Ultralytics expect BGR color order.
@@ -39,23 +45,32 @@ def segment_yolo(image_rgb, model, conf=0.25, imgsz=1024):
     result = results[0]
     masks = []
     confidences = []
+    classes = []
 
     if result.masks is None or len(result.masks.data) == 0:
-        return masks, confidences
+        return masks, confidences, classes
 
     raw_masks = result.masks.data.cpu().numpy()
     raw_confs = result.boxes.conf.cpu().numpy() if result.boxes is not None else [None] * len(raw_masks)
+    raw_clss = result.boxes.cls.cpu().numpy() if result.boxes is not None else [0] * len(raw_masks)
+    model_names = model.names if hasattr(model, "names") and model.names else {}
 
-    for raw_mask, score in zip(raw_masks, raw_confs):
+    for raw_mask, score, cls_id in zip(raw_masks, raw_confs, raw_clss):
         # Resize only if the mask shape does not match the original image.
         if raw_mask.shape != (height, width):
             raw_mask = cv2.resize(raw_mask, (width, height), interpolation=cv2.INTER_NEAREST)
         mask = raw_mask > 0.5
         if np.any(mask):
+            # Keep only the largest connected component to drop stray specks.
+            num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8))
+            if num_labels > 2:
+                largest_label = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+                mask = labels == largest_label
             masks.append(mask)
             confidences.append(float(score) if score is not None else None)
+            classes.append(_map_class_name(cls_id, model_names))
 
-    return masks, confidences
+    return masks, confidences, classes
 
 
 def segment_watershed(image_rgb, min_area=30):
@@ -87,7 +102,7 @@ def segment_watershed(image_rgb, min_area=30):
     # 5. Sure foreground is the center of each particle (far from edges).
     dist = cv2.distanceTransform(clean, cv2.DIST_L2, 5)
     if dist.max() == 0:
-        return [], []
+        return [], [], []
     _, sure_fg = cv2.threshold(dist, 0.4 * dist.max(), 255, 0)
     sure_fg = np.uint8(sure_fg)
 
@@ -111,26 +126,40 @@ def segment_watershed(image_rgb, min_area=30):
             masks.append(mask)
 
     confidences = [None] * len(masks)
-    return masks, confidences
+    classes = ["sharp"] * len(masks)
+    return masks, confidences, classes
 
 
-def draw_overlay(image_rgb, masks, touches_edge=None, show_labels=True):
+def draw_overlay(image_rgb, masks, touches_edge=None, overlapping=None, classes=None, show_labels=True):
     """
     Draw particle outlines on a copy of the image.
-    - Green outline: valid particle (counted in statistics)
-    - Orange outline: touches the image edge (left out of statistics)
+    Outline color priority:
+    - Orange:  touches the image edge (left out of statistics)
+    - Magenta: overlaps or is within 3 px of another mask (left out of statistics)
+    - Green:   valid sharp bead (counted in statistics)
     """
     overlay = image_rgb.copy()
 
     if touches_edge is None:
         touches_edge = [False] * len(masks)
+    if overlapping is None:
+        overlapping = [False] * len(masks)
+    if classes is None:
+        classes = ["sharp"] * len(masks)
 
-    for idx, (mask, is_edge) in enumerate(zip(masks, touches_edge), start=1):
+    for idx, (mask, is_edge, is_overlap, cls_name) in enumerate(
+        zip(masks, touches_edge, overlapping, classes), start=1
+    ):
         mask_u8 = mask.astype(np.uint8) * 255
         contours, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-        # RGB colors: orange for edge-touching, green for interior particles.
-        color = (255, 140, 0) if is_edge else (0, 220, 90)
+        # RGB colors following the documented priority order.
+        if is_edge:
+            color = (255, 140, 0)     # orange
+        elif is_overlap:
+            color = (255, 0, 255)     # magenta
+        else:
+            color = (0, 220, 90)      # green
         cv2.drawContours(overlay, contours, -1, color, 2)
 
         if show_labels and contours:

@@ -50,6 +50,15 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
    - Default mode analyzes a **single selected frame** so particles are not counted repeatedly.
    - Optional sampled-frame mode analyzes multiple frames and displays a warning that tracking is not enabled, so the same particle appearing in multiple frames is counted more than once.
 
+## Overlap Flag
+
+- **Overlap flag (`overlapping`)**: Any particle mask that overlaps, or comes within **3 pixels** of, another particle mask is flagged `overlapping = True`.
+- **Outline color priority**:
+  1. **Orange** — touches the image edge (within 5 px of any border)
+  2. **Magenta** — overlapping (or within 3 px of another mask)
+  3. **Green** — valid bead counted in statistics
+- **Statistics**: Edge-touching and overlapping beads remain visible in the overlay, table, and CSV download, and are counted separately in the UI, but they are excluded from size statistics and charts.
+
 ## Limitations
 
 - **No built-in calibration**: You must enter your own microscope calibration (`µm per pixel`) to get physical units.

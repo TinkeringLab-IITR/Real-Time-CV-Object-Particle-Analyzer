@@ -60,22 +60,34 @@ def plot_size_charts(valid_df, length_unit):
 def show_results(image_rgb, df, masks, length_unit, area_unit, show_labels=True):
     """Display overlay, stats, charts, table, and CSV download for one analyzed image."""
     touches = df["touches_edge"].tolist() if not df.empty else []
-    overlay = draw_overlay(image_rgb, masks, touches_edge=touches, show_labels=show_labels)
+    overlaps = df["overlapping"].tolist() if not df.empty and "overlapping" in df.columns else []
+    classes = df["class"].tolist() if not df.empty and "class" in df.columns else []
+    overlay = draw_overlay(
+        image_rgb,
+        masks,
+        touches_edge=touches,
+        overlapping=overlaps,
+        classes=classes,
+        show_labels=show_labels,
+    )
 
     st.image(
         overlay,
-        caption="Green outline = counted | Orange outline = touches edge (excluded from stats)",
+        caption="Orange = edge | Magenta = overlapping (≤3 px) | Green = counted (sharp)",
         use_container_width=True,
     )
 
     stats = summarize_sizes(df)
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
-    c1.metric("Counted", stats["valid"])
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Counted (sharp)", stats["valid"])
     c2.metric("Edge excluded", stats["excluded_edge"])
-    c3.metric(f"Mean ({length_unit})", f"{stats['mean']:.2f}" if stats["mean"] is not None else "-")
-    c4.metric(f"D10 ({length_unit})", f"{stats['d10']:.2f}" if stats["d10"] is not None else "-")
-    c5.metric(f"D50 / Median ({length_unit})", f"{stats['d50']:.2f}" if stats["d50"] is not None else "-")
-    c6.metric(f"D90 ({length_unit})", f"{stats['d90']:.2f}" if stats["d90"] is not None else "-")
+    c3.metric("Overlapping excluded", stats["excluded_overlapping"])
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric(f"Mean ({length_unit})", f"{stats['mean']:.2f}" if stats["mean"] is not None else "-")
+    m2.metric(f"D10 ({length_unit})", f"{stats['d10']:.2f}" if stats["d10"] is not None else "-")
+    m3.metric(f"D50 / Median ({length_unit})", f"{stats['d50']:.2f}" if stats["d50"] is not None else "-")
+    m4.metric(f"D90 ({length_unit})", f"{stats['d90']:.2f}" if stats["d90"] is not None else "-")
 
     valid_df = get_valid_particles(df)
     if not valid_df.empty:
@@ -83,7 +95,7 @@ def show_results(image_rgb, df, masks, length_unit, area_unit, show_labels=True)
         st.pyplot(fig)
         plt.close(fig)
     else:
-        st.info("No interior (non-edge) particles left to plot.")
+        st.info("No valid sharp, non-edge, non-overlapping particles left to plot.")
 
     # Rename columns in the displayed/exported table so units are always explicit.
     display_df = df.rename(
@@ -108,10 +120,10 @@ def show_results(image_rgb, df, masks, length_unit, area_unit, show_labels=True)
 def run_on_image(image_rgb, method, model, conf, scale):
     """Segment and measure a single RGB image."""
     if method == "YOLOv8-seg (best.pt)":
-        masks, confs = segment_yolo(image_rgb, model, conf=conf)
+        masks, confs, classes = segment_yolo(image_rgb, model, conf=conf)
     else:
-        masks, confs = segment_watershed(image_rgb)
-    df = measure_masks(masks, microns_per_pixel=scale, confidences=confs)
+        masks, confs, classes = segment_watershed(image_rgb)
+    df = measure_masks(masks, microns_per_pixel=scale, confidences=confs, classes=classes)
     return masks, df
 
 
@@ -254,23 +266,43 @@ def main():
                     return
 
                 combined_df = pd.concat(all_dfs, ignore_index=True) if all_dfs else pd.DataFrame(
-                    columns=["frame", "particle_id", "area", "equivalent_diameter", "aspect_ratio", "touches_edge", "confidence"]
+                    columns=[
+                        "frame", "particle_id", "class", "area",
+                        "equivalent_diameter", "aspect_ratio",
+                        "touches_edge", "overlapping", "confidence",
+                    ]
                 )
 
                 st.subheader(f"Preview of first analyzed frame ({analyzed} frames processed)")
                 p_touches = preview_df["touches_edge"].tolist() if not preview_df.empty else []
+                p_overlaps = preview_df["overlapping"].tolist() if not preview_df.empty and "overlapping" in preview_df.columns else []
+                p_classes = preview_df["class"].tolist() if not preview_df.empty and "class" in preview_df.columns else []
                 st.image(
-                    draw_overlay(preview_rgb, preview_masks, touches_edge=p_touches, show_labels=show_labels),
-                    caption="Preview overlay (first analyzed frame only). Stats below combine all sampled frames.",
+                    draw_overlay(
+                        preview_rgb,
+                        preview_masks,
+                        touches_edge=p_touches,
+                        overlapping=p_overlaps,
+                        classes=p_classes,
+                        show_labels=show_labels,
+                    ),
+                    caption=(
+                        "Preview overlay (first analyzed frame only): "
+                        "Orange = edge | Magenta = overlapping (≤3 px) | Green = sharp. "
+                        "Stats below combine all sampled frames."
+                    ),
                     use_container_width=True,
                 )
 
                 stats = summarize_sizes(combined_df)
-                c1, c2, c3, c4 = st.columns(4)
-                c1.metric("Detections counted (may repeat)", stats["valid"])
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Counted sharp (may repeat)", stats["valid"])
                 c2.metric("Edge excluded", stats["excluded_edge"])
-                c3.metric(f"Mean ({length_unit})", f"{stats['mean']:.2f}" if stats["mean"] is not None else "-")
-                c4.metric(f"D50 / Median ({length_unit})", f"{stats['d50']:.2f}" if stats["d50"] is not None else "-")
+                c3.metric("Overlapping excluded", stats["excluded_overlapping"])
+
+                m1, m2 = st.columns(2)
+                m1.metric(f"Mean ({length_unit})", f"{stats['mean']:.2f}" if stats["mean"] is not None else "-")
+                m2.metric(f"D50 / Median ({length_unit})", f"{stats['d50']:.2f}" if stats["d50"] is not None else "-")
 
                 valid_df = get_valid_particles(combined_df)
                 if not valid_df.empty:
