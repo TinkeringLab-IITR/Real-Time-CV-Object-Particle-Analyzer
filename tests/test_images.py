@@ -5,7 +5,10 @@ import numpy as np
 import pytest
 from PIL import ExifTags, Image, ImageOps
 
+from particle_analyzer.analysis import analyze
+from particle_analyzer.backends import ClassicalBackend
 from particle_analyzer.images import read_photo
+from particle_analyzer.synthetic import SyntheticSettings, make_image
 
 GRADIENT = np.tile(np.arange(0, 200, 2, dtype=np.uint8), (50, 1))
 
@@ -57,3 +60,44 @@ def test_a_small_file_with_a_gigantic_picture_is_refused(side):
     assert len(file.getvalue()) < 1_000_000
     with pytest.raises(ValueError, match="limit is 40 megapixels"):
         read_photo(file.getvalue())
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda photo: photo.astype(np.float32),
+        lambda photo: photo.astype(np.float32) / 255,  # from 0 to 1
+        lambda photo: photo.astype(np.float32) - 200,  # mostly below zero
+        lambda photo: photo.astype(np.float64) * 1e-6,
+        lambda photo: photo.astype(np.int16) - 100,
+        lambda photo: photo.astype(np.int32) * 1000,
+    ],
+    ids=["float", "0 to 1", "negative", "tiny", "int16", "int32"],
+)
+def test_tiff_files_with_unusual_numbers(change):
+    """ImageJ saves these after a calculation. They must look like the same photo with 16 bits."""
+    photo = make_image(SyntheticSettings(particle_count=30), seed=1).image
+    expected = read_photo(encode(photo.astype(np.uint16), ".tiff")).astype(int)
+    result = read_photo(encode(change(photo), ".tiff"))
+    assert np.abs(result - expected).max() <= 1  # only a difference in rounding
+    before, after = (len(analyze(ClassicalBackend().segment(p)).particles) for p in (photo, result))
+    assert before == after > 0
+
+
+def test_pixels_that_are_not_a_number_count_as_dark():
+    photo = np.full((40, 40), 5.0, dtype=np.float32)
+    photo[:, 20:] = 9.0
+    photo[10:20, 10:20] = np.nan
+    result = read_photo(encode(photo, ".tiff"))
+    assert result[15, 15] == result[0, 0] == 0
+    assert result[0, 39] == 255
+
+
+def test_a_photo_without_any_number_is_refused():
+    with pytest.raises(ValueError, match="no readable pixels"):
+        read_photo(encode(np.full((8, 8), np.nan, dtype=np.float32), ".tiff"))
+
+
+def test_a_32_bit_photo_of_one_value_has_no_particles():
+    photo = read_photo(encode(np.full((60, 60), 0.5, dtype=np.float32), ".tiff"))
+    assert np.unique(photo).size == 1

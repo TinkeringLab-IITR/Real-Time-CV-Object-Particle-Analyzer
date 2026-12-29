@@ -29,7 +29,28 @@ def read_photo(data: bytes) -> np.ndarray:
         image = None
     if image is None:
         raise ValueError("This file can't be read as a photo. Try PNG, JPEG, TIFF or BMP")
+    if image.dtype not in (np.uint8, np.uint16):
+        image = _stretch_to_16_bits(image)
     return to_grayscale(image)
+
+
+def _stretch_to_16_bits(image: np.ndarray) -> np.ndarray:
+    """For 32-bit TIFF files, which ImageJ saves after a calculation such as "subtract background".
+
+    Their numbers can be anything: 0 to 1, below zero, or "not a number" where the program had no
+    answer. So the darkest value becomes 0 and the brightest 65535. In between, 65536 steps are far
+    finer than a camera, so nothing that matters is lost.
+    """
+    values = image.astype(np.float32)  # float64 would need twice the memory
+    known = np.isfinite(values)
+    if not known.any():
+        raise ValueError("This photo has no readable pixels")
+    darkest, brightest = float(values[known].min()), float(values[known].max())
+    values[~known] = darkest
+    range_used = (brightest - darkest) or 1.0  # a photo of one single value stays one value
+    values -= darkest  # in place, because every copy of a large photo costs 160 MB
+    values *= 65535 / range_used
+    return np.round(values, out=values).astype(np.uint16)
 
 
 def _pixel_count(data: bytes) -> int:
