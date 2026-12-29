@@ -1,45 +1,102 @@
 # Real-Time CV Object & Particle Size Analyzer
 
-Proposal for the Tinkering Lab project drive. This is an individual submission and I'm a 2nd year student, so I'm working on it independently. The plan below might change a bit as I build, but this is where I'm starting.
+**Live app:** https://real-time-cv-object-particle-analyzer-nfsidvyar5ozmsgtjn3ajb.streamlit.app
 
-## What problem am I solving?
-In places like crystallization, pharma, and materials labs, the size of the particles in a sample matters a lot. Right now a lot of that is measured by hand from microscope images, which takes around 15 to 30 minutes for one sample.
+Measuring particle sizes by hand from microscope images takes around 15 to 30 minutes a sample. The annoying part is that
+particles touch each other, so simply counting blobs gets both the count and the sizes wrong. This tool finds each particle,
+separates the touching ones, measures them and shows the size distribution.
 
-The part that makes this tricky is that particles touch and overlap each other. If you just count blobs in an image, two touching particles get counted as one big object, so both the count and the sizes come out wrong. I want to handle that properly.
+![Dashboard](docs/dashboard.png)
 
-## What I want to build
-A tool that takes a microscope image (or a video), finds every particle even when they overlap, measures each one in pixels or microns, and shows the size distribution on a small interactive dashboard. You should be able to upload an image, enter a scale like `"100 microns = 200 pixels"`, and get back:
+## What it does
 
-- The image with every particle outlined
-- A table with the size of each particle
-- A size distribution graph (histogram plus cumulative curve, with D10, D50, and D90)
-- Downloadable CSV reports
+- Takes an image, a video or a camera snapshot
+- Splits touching particles using a distance transform and watershed
+- Measures area, equivalent diameter, perimeter, major and minor axis, aspect ratio and circularity
+- Converts pixels to nm, µm or mm from a scale bar
+- Shows D10, D50, D90, span, a histogram and cumulative curve (by number, area or volume)
+- Exports the particle table and summary as CSV
+- Has a real-time webcam mode (`live.py`), which runs locally
 
-## How I plan to do it
-I'll start with plain OpenCV: grayscale, blur, thresholding, and some cleanup to remove noise. After that comes the main part, which is splitting overlapping particles. The idea I'll use is the **distance transform with watershed**. In the distance map every round particle has a peak at its centre, so if I start flooding from those peaks, the boundary ends up exactly where two particles touch.
+## Run it locally
 
-For each particle I'll then work out the area, the equivalent diameter (the diameter of a circle with the same area), the aspect ratio, and how circular it is. Converting to microns is just multiplying by the scale. The dashboard will be built with **Streamlit** and the graphs with **Plotly**.
+```bash
+git clone https://github.com/Arnav-1708/Real-Time-CV-Object-Particle-Analyzer.git
+cd Real-Time-CV-Object-Particle-Analyzer
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+streamlit run app.py
+```
 
-The brief also mentions YOLOv8 segmentation. I'll try that as a comparison if I have time, but watershed will be the main method since it needs no training data and I can explain exactly how it works.
+`requirements.txt` uses the headless OpenCV because the web server has no screen. For `live.py` or the scripts in
+`examples/`, which open windows, swap it for the normal one:
 
-## Plan
-- [ ] **Week 1:** Set up the tools and Git workflow, learn the OpenCV basics (thresholding, morphology, contours). Goal is a script that counts objects in a clean image and draws a box and the pixel area on each one.
-- [ ] **Week 2:** The core version. Watershed for overlapping particles, then size measurements for every particle and the pixel-to-micron conversion. Goal is an accurate count and a size table for the sample images.
-- [ ] **Week 3:** The Streamlit dashboard with image and video upload, the scale input, the overlay, the live size distribution graph, and CSV export. I also want to add something of my own here—right now I'm thinking of a live webcam mode, but I'll decide once I see how Week 2 goes.
-- [ ] **Week 4:** Test on 5 to 10 different images including noisy and overlapping ones, fix bugs, write down the limitations honestly, finish this README, deploy on Streamlit Cloud, and record the 2-minute demo video.
+```bash
+pip uninstall -y opencv-python-headless
+pip install opencv-python
+python live.py                                   # q to quit, s to save a frame
+PYTHONPATH=. python examples/08_run_pipeline.py
+```
 
-## How I'll check it works
-I don't want to just trust the output, so I'll make synthetic test images where I already know the right answer (for example, 40 particles of a known size) and check that the program gives the same count and sizes. I'll write a few automated tests with `pytest` so that if I break something later I find out quickly. In Week 4 I'll also try some real microscope photos, since those will be messier than my own test images, and note where it struggles.
+## How it works
 
-## What I'll submit
-- The Python pipeline (segmentation and size measurement) as a modular codebase
-- The deployed Streamlit dashboard with the size distribution curve and CSV download
-- This GitHub repo with a proper README
-- A 2-minute demo video
-- Short notes on the tools I used, what broke, and what I learned
+1. Grayscale and a small blur to reduce noise.
+2. Otsu (or adaptive) threshold gives a black and white mask. The particle colour is picked automatically,
+   assuming particles cover less of the picture than the background.
+3. Opening removes specks, and holes inside particles are filled.
+4. The distance transform gives every particle a peak at its centre. Pixels close to the peak of their own blob become seeds.
+5. Watershed floods from the seeds, and where floods meet is the cut between two particles.
+6. Each particle is measured, calibrated, and summarised into a size distribution.
 
-## Tools
-Python, OpenCV, NumPy, SciPy, pandas, Plotly, Streamlit, pytest, Git, and GitHub. YOLOv8 (`ultralytics`) as an optional comparison.
+Seeds are chosen per blob because one threshold for the whole image deletes small particles. On my two-size test image
+that found only 9 of 39.
 
-## How I'm working
-I'm building this in weekly stages with small commits, and I test each stage before moving to the next one.
+## Results
+
+Tested on generated images where the true answer is known.
+
+| Image | True count | Without splitting | With watershed | Median diameter error |
+|---|---|---|---|---|
+| Separated | 45 | 45 | 45 | -0.6% |
+| Touching and overlapping | 40 | 32 | 40 | -1.0% |
+| Light on dark | 45 | 45 | 45 | -0.8% |
+| Noisy | 40 | 40 | 40 | -5.3% |
+| Uneven lighting (adaptive) | 40 | 40 | 40 | 0.0% |
+| Two sizes mixed | 39 | 39 | 39 | -1.4% |
+| Elongated | 30 | 30 | 30 | not computed |
+| Dense overlap | 70 | 57 | 66 | +0.3% |
+
+Run the tests with `python -m pytest -q` (30 tests).
+
+## Limitations
+
+- Heavily overlapped or stacked objects have no visible neck, so they can't be separated.
+- Shiny or patterned objects such as coins are hard. Reflections break the particle into pieces and shadows add false ones.
+- Uneven lighting needs the adaptive threshold (plain Otsu found 26 of 40). Adaptive can add speckle on textured backgrounds.
+- A group containing very different sizes can lose the small one if "Cluster splitting" is set high.
+- Noise makes sizes read a little small.
+- It only sees a 2D outline. Volume-based results assume roughly round particles.
+- In video, the same particle is counted once in every sampled frame, so pooled results are not independent measurements.
+- Most testing was on generated images. Real microscope images will need the settings tuned.
+
+## Project layout
+
+```
+app.py               Streamlit dashboard
+live.py              real-time webcam mode
+particle_analyzer/   preprocessing, segmentation, measurement, distribution, plots, CSV
+examples/            the small scripts I wrote while learning each step
+samples/             test images, their generator and the true values
+tests/               automated tests
+```
+
+## How I worked
+
+I built this in stages, from thresholding up to the dashboard. I used AI assistants (Claude and Gemini)
+to learn the concepts, write much of the code and debug it. I ran each stage, checked the output against
+test images with known answers, and noted where it failed.
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE).
