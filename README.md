@@ -49,6 +49,7 @@ A simple Streamlit app for detecting and measuring particles in microscopy image
 5. **Video handling**:
    - Default mode analyzes a **single selected frame** so particles are not counted repeatedly.
    - Optional sampled-frame mode analyzes multiple frames and displays a warning that tracking is not enabled, so the same particle appearing in multiple frames is counted more than once.
+   - **Outlined video** mode processes up to the first 300 frames into a downloadable H.264 MP4 with per-frame bead counts (no total across frames).
 
 ## Overlap Flag
 

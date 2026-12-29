@@ -11,6 +11,7 @@ import os
 import tempfile
 
 import cv2
+import imageio_ffmpeg
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -22,6 +23,7 @@ from segment import draw_overlay, load_model, segment_watershed, segment_yolo
 
 IMAGE_TYPES = {"png", "jpg", "jpeg", "bmp", "tif", "tiff"}
 VIDEO_TYPES = {"mp4", "avi", "mov", "mkv"}
+MAX_OUTLINED_FRAMES = 300
 
 
 @st.cache_resource
@@ -127,6 +129,112 @@ def run_on_image(image_rgb, method, model, conf, scale):
     return masks, df
 
 
+def process_outlined_video(cap, method, model, conf, scale, show_labels=True, max_frames=MAX_OUTLINED_FRAMES, progress_cb=None):
+    """
+    Segment up to `max_frames` frames, draw outlines with existing helpers,
+    and write a browser-playable H.264 (yuv420p) MP4 using imageio-ffmpeg.
+    Returns (mp4_bytes, per_frame_counts_df).
+    """
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+    fps = cap.get(cv2.CAP_PROP_FPS) or 10.0
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    limit = min(total_frames, max_frames)
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as tmp_out:
+        out_path = tmp_out.name
+
+    rows = []
+    writer = None
+    try:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        writer = imageio_ffmpeg.write_frames(
+            out_path,
+            (width, height),
+            fps=fps,
+            codec="libx264",
+            pix_fmt_out="yuv420p",
+            macro_block_size=1,
+            output_params=["-movflags", "+faststart"],
+        )
+        writer.send(None)  # Start generator
+
+        for f_idx in range(limit):
+            ok, frame_bgr = cap.read()
+            if not ok:
+                break
+            frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+            masks, df = run_on_image(frame_rgb, method, model, conf, scale)
+
+            touches = df["touches_edge"].tolist() if not df.empty else []
+            overlaps = df["overlapping"].tolist() if not df.empty and "overlapping" in df.columns else []
+            classes = df["class"].tolist() if not df.empty and "class" in df.columns else []
+            overlay = draw_overlay(
+                frame_rgb,
+                masks,
+                touches_edge=touches,
+                overlapping=overlaps,
+                classes=classes,
+                show_labels=show_labels,
+            )
+
+            stats = summarize_sizes(df)
+            label = (
+                f"Frame {f_idx} | Counted: {stats['valid']} | "
+                f"Edge: {stats['excluded_edge']} | Overlap: {stats['excluded_overlapping']}"
+            )
+            cv2.putText(
+                overlay,
+                label,
+                (16, 36),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.9,
+                (255, 255, 255),
+                4,
+                cv2.LINE_AA,
+            )
+            cv2.putText(
+                overlay,
+                label,
+                (16, 36),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.9,
+                (20, 20, 20),
+                2,
+                cv2.LINE_AA,
+            )
+
+            writer.send(np.ascontiguousarray(overlay))
+            rows.append(
+                {
+                    "frame": f_idx,
+                    "counted": stats["valid"],
+                    "edge_excluded": stats["excluded_edge"],
+                    "overlapping_excluded": stats["excluded_overlapping"],
+                }
+            )
+
+            if progress_cb is not None:
+                progress_cb(f_idx + 1, limit)
+
+        writer.close()
+        writer = None
+
+        with open(out_path, "rb") as f:
+            video_bytes = f.read()
+    finally:
+        if writer is not None:
+            writer.close()
+        if os.path.exists(out_path):
+            os.remove(out_path)
+
+    counts_df = pd.DataFrame(
+        rows,
+        columns=["frame", "counted", "edge_excluded", "overlapping_excluded"],
+    )
+    return video_bytes, counts_df
+
+
 def main():
     st.set_page_config(page_title="Particle Size Analyzer", layout="wide")
     st.title("Particle Size Analyzer")
@@ -214,7 +322,11 @@ def main():
             total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
             video_mode = st.sidebar.radio(
                 "Video mode",
-                ["Single frame (no repeat counting)", "Multiple sampled frames (counts per frame)"],
+                [
+                    "Single frame (no repeat counting)",
+                    "Multiple sampled frames (counts per frame)",
+                    "Outlined video",
+                ],
             )
 
             if video_mode == "Single frame (no repeat counting)":
@@ -228,6 +340,45 @@ def main():
                 masks, df = run_on_image(frame_rgb, method, model, conf, scale)
                 st.subheader(f"Frame {frame_idx} — {method}")
                 show_results(frame_rgb, df, masks, length_unit, area_unit, show_labels=show_labels)
+            elif video_mode == "Outlined video":
+                frames_to_run = min(total_frames, MAX_OUTLINED_FRAMES)
+                st.info(
+                    f"Processing is limited to the first **{MAX_OUTLINED_FRAMES} frames** "
+                    f"(this video has {total_frames} frames, so {frames_to_run} will be processed). "
+                    "Counts are shown **per frame only** — no total across frames, since tracking is not enabled."
+                )
+
+                if st.button("Process"):
+                    bar = st.progress(0, text="Processing frames...")
+                    video_bytes, counts_df = process_outlined_video(
+                        cap,
+                        method,
+                        model,
+                        conf,
+                        scale,
+                        show_labels=show_labels,
+                        max_frames=MAX_OUTLINED_FRAMES,
+                        progress_cb=lambda done, total: bar.progress(
+                            done / total, text=f"Processed frame {done}/{total}"
+                        ),
+                    )
+                    bar.empty()
+
+                    if counts_df.empty:
+                        st.error("Could not read any frames from the video.")
+                        return
+
+                    st.subheader(f"Outlined Video ({len(counts_df)} frames) — {method}")
+                    st.video(video_bytes)
+                    st.download_button(
+                        label="Download Outlined Video (MP4)",
+                        data=video_bytes,
+                        file_name="outlined_particles.mp4",
+                        mime="video/mp4",
+                    )
+
+                    st.subheader("Bead Count per Frame (no total — tracking not enabled)")
+                    st.dataframe(counts_df, use_container_width=True)
             else:
                 st.warning(
                     "Tracking is not enabled in this simple video mode. "
