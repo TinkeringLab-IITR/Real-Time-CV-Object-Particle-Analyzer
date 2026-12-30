@@ -132,3 +132,48 @@ streamlit run src/app_streamlit.py
 # Run all Week 1 + Week 2 + Week 3 unit tests
 python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## Week 4 Implementation (Polish, Lighting Robustness, Packaging & Demo Video)
+
+### 1. 6-Condition Lighting Stress Benchmark (`Standard Otsu: 4/6` → `Robust Pipeline: 6/6 PASS`)
+![Week 4 Lighting Stress Test](outputs/week4/week4_lighting_stress_test.png)
+
+| Lighting Condition | Standard Otsu | Robust Pipeline (2D Quad + CLAHE) | Mean Diameter (mm) | Drift vs. Baseline | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **1. Normal Studio (Baseline)** | `8/8` | **`8/8`** | `21.00 mm` | `0.00 mm` | ✅ PASS |
+| **2. Low Light (Dim -58%)** | `8/8` | **`8/8`** | `21.01 mm` | `0.01 mm` | ✅ PASS |
+| **3. Overexposed / Glare** | `8/8` | **`8/8`** | `20.98 mm` | `0.01 mm` | ✅ PASS |
+| **4. Heavy Directional Shadow** | `4/8` | **`8/8`** | `21.00 mm` | `0.00 mm` | ✅ PASS |
+| **5. Spotlight Vignette** | `1/8` | **`8/8`** | `20.98 mm` | `0.02 mm` | ✅ PASS |
+| **6. High-ISO Sensor Noise** | `8/8` | **`8/8`** | `21.04 mm` | `0.04 mm` | ✅ PASS |
+
+### 2. Showcase Demo Video (`outputs/week4/demo_video.mp4` — 720p, 10.5s)
+![Week 4 Demo Video Keyframe Preview](outputs/week4/week4_demo_preview.png)
+
+👉 **[Download / Watch `outputs/week4/demo_video.mp4`](outputs/week4/demo_video.mp4)** *(4-scene 720p showcase: calibrated coin sizing, Watershed touching-particle wipe, live centroid tracking with trails, and heavy shadow robustness)*
+
+### What Was Added (Week 4)
+- **2D Quadratic Background Illumination Normalization & CLAHE (`src/preprocess.py`):** fits a smooth 2D quadratic illumination surface $B(x, y)$ via iteratively reweighted least squares (suppressing dark/bright foreground objects) and divides out heavy shadows & spotlight vignettes before CLAHE + Otsu thresholding (`--robust-lighting` flag in `src/week3_analyzer.py`).
+- **6-Condition Lighting Stress Benchmark (`src/lighting_benchmark.py`):** quantitatively compares standard vs. robust segmentation across Normal, Low Light, Overexposed, Directional Shadow, Spotlight Vignette, and High-ISO Noise, exporting `outputs/week4/week4_lighting_stress_test.png` and `outputs/week4/week4_lighting_report.json`.
+- **Automated 720p Demo Video Recorder (`src/record_demo.py`):** renders the 4-scene showcase `outputs/week4/demo_video.mp4` (252 frames @ 24 FPS) and `outputs/week4/week4_demo_preview.png`.
+- **Installable Packaging & Unified CLI (`pyproject.toml`, `src/main.py`):** package installable via `pip install -e .` (or `pip install -e ".[ui]"` for Streamlit) with unified CLI `python3 src/main.py <week1|week2|week3|benchmark|record-demo|ui>`.
+- **Full 4-Week Test Suite (`tests/test_week4.py`):** **16/16 passing unit tests** across Weeks 1–4.
+
+### Unified Quick Start (All 4 Weeks)
+```bash
+# Install as an editable package (add .[ui] for Streamlit)
+pip install -e .
+
+# Unified CLI launcher
+python3 src/main.py week1 --synthetic --headless --save-output outputs/synthetic
+python3 src/main.py week2 --synthetic-touching --headless --save-output outputs/week2/touching
+python3 src/main.py week3 --input data/sample_coins.jpg --ref-mm 28.0 --robust-lighting --headless --save-output outputs/week3/coins
+python3 src/main.py benchmark --save-output outputs/week4
+python3 src/main.py record-demo --save-output outputs/week4
+python3 src/main.py ui
+
+# Run all 16 unit tests (Weeks 1-4)
+python3 -m unittest discover -s tests -v
+```

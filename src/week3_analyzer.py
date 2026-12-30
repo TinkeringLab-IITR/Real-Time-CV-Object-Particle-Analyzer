@@ -76,6 +76,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--synthetic-touching", action="store_true", help="Run on synthetic touching particles.")
     parser.add_argument("--camera", type=int, default=0, help="Webcam index (default: 0).")
     parser.add_argument("--adaptive", action="store_true", help="Use adaptive Gaussian thresholding.")
+    parser.add_argument(
+        "--robust-lighting",
+        action="store_true",
+        help="Enable Week 4 background illumination normalization + CLAHE for uneven lighting.",
+    )
     parser.add_argument("--light-objects", action="store_true", help="Detect bright objects on dark background.")
     parser.add_argument("--no-watershed", action="store_true", help="Use external contours instead of Watershed.")
     parser.add_argument("--dist-ratio", type=float, default=0.65, help="Watershed distance peak ratio (default: 0.65).")
@@ -94,7 +99,16 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    prep_cfg = PreprocessConfig(use_adaptive=args.adaptive, invert_binary=not args.light_objects)
+    prep_cfg = PreprocessConfig(
+        blur_kernel=7 if args.robust_lighting else 5,
+        use_adaptive=args.adaptive,
+        invert_binary=not args.light_objects,
+        morph_kernel=5 if args.robust_lighting else 3,
+        normalize_illumination=args.robust_lighting,
+        illumination_sigma=55.0,
+        use_clahe=args.robust_lighting,
+        clahe_clip_limit=2.0,
+    )
     ws_cfg = WatershedConfig(dist_thresh_ratio=args.dist_ratio, min_area_px=max(10.0, args.min_area * 0.5))
     filter_cfg = FilterConfig(
         min_area_px=args.min_area,
