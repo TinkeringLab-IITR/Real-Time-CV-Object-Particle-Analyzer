@@ -83,10 +83,10 @@ def run(data_root, split, download=False):
         print(f"{image_id} | polarity={polarity}", flush=True)
         for name, profile in PROFILES.items():
             start = time.perf_counter()
-            contours, _ = segment_particles(image, polarity=polarity, **profile)
-            measurements = measure_particles(contours, image.shape)
+            contours, _, instances = segment_particles(image, polarity=polarity, return_instances=True, **profile)
+            measurements = measure_particles(contours, image.shape, instances=instances)
             elapsed = (time.perf_counter() - start) * 1000
-            result, details = evaluate_instances(contours, measurements, reference)
+            result, details = evaluate_instances(contours, measurements, reference, instances=instances)
             rows.append({
                 "split": split, "image_id": image_id, "profile": name,
                 "polarity": "not_applicable" if name == "edge" else polarity,
@@ -124,6 +124,7 @@ def run(data_root, split, download=False):
         "dataset": DATASET_URL, "split": split,
         "selection": "First 8 published test IDs used for development; IDs 9–16 reserved for holdout",
         "iou_threshold": IOU_THRESHOLD, "profiles": PROFILES,
+        "prediction_geometry": "Preserved per-instance pixel masks",
         "polarity_rule": "Identical automatic border heuristic; no per-image overrides",
         "opencv_version": cv2.__version__, "scikit_image_version": skimage.__version__,
         "manifest": manifest
