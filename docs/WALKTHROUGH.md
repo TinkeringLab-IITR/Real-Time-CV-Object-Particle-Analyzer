@@ -2493,3 +2493,56 @@ code. The other five are cases that worked before and must keep working.
 5. **What does the order of bytes in a number mean?**
    A 16-bit number has two bytes, and a file may store the large or the small one first. Read the wrong way round, 1 becomes
    256. TIFF says at its start which order it uses: `II` or `MM`.
+
+## Day 19, part 6 — Buffer, 30 December: photos in which 0 means white
+
+About 25 more kinds of files were tried, all holding the same drawn photo with 40 particles. One kind came out as its own
+**negative**, without any message.
+
+### What was wrong
+
+A pixel is only a number. A TIFF file has a note that says what the number means:
+
+| Note | 0 is | The highest number is |
+|---|---|---|
+| `MINISBLACK` (usual) | black | white |
+| `MINISWHITE` | white | black |
+
+ImageJ writes the second one for a photo with an "inverted" colour table. OpenCV follows the note for photos with up to 8 bits
+per pixel. With 16 or 32 bits it ignores the note, so the dark particles came out bright. With "Find out automatically" the app
+still found all 40, because it looks for itself which side is darker. With "Dark particles, bright background" it found **0**. The
+neural network would have got the negative too.
+
+### The fix, in `images.py`
+
+- `_is_stored_as_negative` asks two things: does the file say `MINISWHITE`, and does it have more than 8 bits? Only then has OpenCV
+  got it wrong. Without the second question, 8-bit photos would be turned round twice.
+- `read_photo` then returns `255 - gray` as its last step. By then the photo has values from 0 to 255, so one subtraction is right
+  for all kinds: 16 bits, 32 bits, whole numbers and decimals.
+
+### How the tests build confidence
+
+7 new tests. Six save the same numbers twice, once with each note, and expect exactly the negative. Two of them, 1 and 8 bits,
+worked before and must keep working. The seventh counts particles in a 16-bit photo, as a user would. The other five fail with the
+old code.
+
+### Known limits
+
+- The files were made by a program for the test, not saved by ImageJ itself.
+- Transparent parts of a PNG are not treated specially. A particle that was cut out onto a transparent background can come out on
+  black. Photos from a microscope are not transparent.
+
+### Interview questions for Day 19, part 6
+
+1. **How can a photo turn into its negative without an error?**
+   The numbers were read correctly, but their meaning was not. The note in the file that says "0 is white" was ignored.
+2. **The automatic setting still worked. Why fix it?**
+   Because the other settings gave 0 particles, the neural network got a kind of photo it never learned from, and the page showed
+   a wrong picture.
+3. **Why check for more than 8 bits?**
+   OpenCV already turns photos with up to 8 bits round. Doing it again would undo that. Two of the tests watch for this.
+4. **Why subtract at the end and not at the start?**
+   At the start there are many kinds of numbers, also negative ones and decimals, and each would need its own rule. At the end
+   every photo has values from 0 to 255.
+5. **What if a later version of OpenCV follows the note for 16 bits as well?**
+   Then photos would be turned round twice, and five of these tests would fail. That is a good reason to have them.
