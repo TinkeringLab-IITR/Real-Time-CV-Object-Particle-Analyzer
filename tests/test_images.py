@@ -7,7 +7,7 @@ import tifffile
 from PIL import ExifTags, Image, ImageOps
 
 from particle_analyzer.analysis import analyze
-from particle_analyzer.backends import ClassicalBackend
+from particle_analyzer.backends import CLASSICAL_PRESETS, ClassicalBackend
 from particle_analyzer.images import read_photo
 from particle_analyzer.synthetic import SyntheticSettings, make_image
 
@@ -147,3 +147,37 @@ def test_the_size_limit_also_holds_for_tiff_files_that_pillow_cannot_read():
     assert len(data) < 1_000_000
     with pytest.raises(ValueError, match="limit is 40 megapixels"):
         read_photo(data)
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        GRADIENT > 100,
+        GRADIENT,
+        GRADIENT.astype(np.uint16) * 300,
+        GRADIENT.astype(np.int16) * 300 - 30_000,
+        GRADIENT.astype(np.int32) * 1000,
+        GRADIENT.astype(np.float32) / 255,
+    ],
+    ids=["1 bit", "8 bits", "16 bits", "int16", "int32", "float"],
+)
+def test_a_tiff_in_which_0_means_white(stored):
+    """The same numbers with the opposite meaning must give exactly the negative."""
+    files = {}
+    for lowest_is in ("minisblack", "miniswhite"):
+        file = io.BytesIO()
+        tifffile.imwrite(file, stored, photometric=lowest_is)
+        files[lowest_is] = read_photo(file.getvalue())
+    assert files["minisblack"][0, 0] < files["minisblack"][0, -1]
+    assert np.array_equal(files["miniswhite"], 255 - files["minisblack"])
+
+
+def test_dark_particles_stay_dark_in_a_16_bit_tiff_in_which_0_means_white():
+    photo = make_image(SyntheticSettings(particle_count=30), seed=1).image
+    file = io.BytesIO()
+    tifffile.imwrite(file, 65535 - photo.astype(np.uint16) * 257, photometric="miniswhite")
+    backend = CLASSICAL_PRESETS["Dark particles, bright background"]
+    before, after = (
+        len(analyze(backend.segment(p)).particles) for p in (photo, read_photo(file.getvalue()))
+    )
+    assert before == after > 0

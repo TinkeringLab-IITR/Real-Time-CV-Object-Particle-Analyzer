@@ -38,7 +38,8 @@ def read_photo(data: bytes) -> np.ndarray:
         raise ValueError(UNREADABLE)
     if image.dtype not in (np.uint8, np.uint16):
         image = _stretch_to_16_bits(image)
-    return to_grayscale(image)
+    gray = to_grayscale(image)
+    return 255 - gray if page is not None and _is_stored_as_negative(page) else gray
 
 
 def _stretch_to_16_bits(image: np.ndarray) -> np.ndarray:
@@ -95,6 +96,16 @@ def _has_colour_planes(page: tifffile.TiffPage) -> bool:
         and page.samplesperpixel >= 3
         and page.bitspersample != 8
     )
+
+
+def _is_stored_as_negative(page: tifffile.TiffPage) -> bool:
+    """Does 0 mean white in this file, and would OpenCV not say so?
+
+    A TIFF says whether its lowest number is black or white. ImageJ writes "white" for a photo with
+    an inverted colour table. OpenCV turns such a photo round by itself, but only up to 8 bits. With
+    more, dark particles would come out bright.
+    """
+    return page.photometric == tifffile.PHOTOMETRIC.MINISWHITE and page.bitspersample > 8
 
 
 def _join_colour_planes(page: tifffile.TiffPage) -> np.ndarray | None:
