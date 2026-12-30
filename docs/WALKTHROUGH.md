@@ -2430,3 +2430,66 @@ the automatic choice between dark and bright is wrong anyway.
 5. **You changed a central step. How do you know that you broke nothing?**
    The old tests with known answers, and a comparison of about 2,000 masks from the old and the new code. 44 differ, all from
    photos of bright grains that were treated as dark ones.
+
+## Day 19, part 5 — Buffer, 30 December: two kinds of TIFF
+
+Another round of unusual files, this time mostly TIFF. "TIFF" is less a format than a box in which a photo can be stored in dozens of
+ways. Of about 20 ways, one gave wrong sizes, and one could have crashed the server.
+
+### 1. Wrong sizes without any warning
+
+A colour photo has three numbers per pixel, and a TIFF may store them in two orders:
+
+```
+pixel by pixel:   R G B  R G B  R G B ...     the usual way
+plane by plane:   R R R ...  G G G ...  B B B ...
+```
+
+OpenCV reads the second one correctly with 8 bits per colour. With 16 or 32 bits it returns numbers that are not even in the file,
+different ones each time, and reports no error. A drawn photo with 40 particles became one with **261**.
+
+| Function in `images.py` | What it does |
+|---|---|
+| `_first_tiff_page` | Reads the description at the start of a TIFF with the small package `tifffile` |
+| `_has_colour_planes` | Is this one of the files that OpenCV gets wrong? |
+| `_join_colour_planes` | Reads the three planes with `tifffile` and puts them together in the order that OpenCV uses: blue, green, red |
+
+All other files take the same way as before. `tifffile` was already installed, because scikit-image needs it. It is now also in
+`requirements.txt`, because our own code uses it.
+
+### 2. A small file that needs gigabytes
+
+Photos above 40 megapixels are refused before they are unpacked (Day 15). The size came from Pillow. But Pillow doesn't know every
+kind of TIFF, for example colour with 32 bits, and for unknown files the check was skipped. A file of 868 **kB** with 64 megapixels
+got through and needed 2.5 **GB** of memory. A small free server would have run out of memory, for all visitors. Now the size of a
+TIFF comes from `tifffile`, which knows these kinds too.
+
+### How the tests build confidence
+
+15 new tests. Twelve save the same photo in both orders (8, 16 and 32 bits, compressed or not, and with the bytes of each number in either
+order) and expect the same result. The three colours are different on purpose: with three equal ones, a wrong order of the colours
+would not be noticed. The others cover a fourth plane for transparency, a damaged file, and the size limit. Ten of the 15 fail with the old
+code. The other five are cases that worked before and must keep working.
+
+### Known limits
+
+- The files were made by a program for the test. No such file from a real microscope was tried.
+- Photos stored plane by plane with a rare compression are refused with the usual message. Before, they were read wrongly.
+- In these files, a note that says "turn this photo" is ignored. Phones write such notes, but don't save this kind of file.
+
+### Interview questions for Day 19, part 5
+
+1. **Why is a wrong result worse than an error message?**
+   After an error you know that you have no result. A wrong number looks like a right one and ends up in a report.
+2. **Why not read every photo with `tifffile`?**
+   It only reads TIFF, and OpenCV reads all formats here and turns photos the right way up. So only the files that OpenCV gets
+   wrong go another way.
+3. **What is a decompression bomb?**
+   A small file that becomes gigantic when it is unpacked: a black photo compresses to almost nothing. So the size is checked
+   first, from the description at the start of the file.
+4. **The size check existed already. Why did it fail?**
+   For a file that it didn't understand, it answered "0 pixels", which means "fine". A check should be tested with
+   things it doesn't know, not only with things that are too large.
+5. **What does the order of bytes in a number mean?**
+   A 16-bit number has two bytes, and a file may store the large or the small one first. Read the wrong way round, 1 becomes
+   256. TIFF says at its start which order it uses: `II` or `MM`.
