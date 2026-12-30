@@ -3,6 +3,7 @@ import io
 import cv2
 import numpy as np
 import pytest
+import tifffile
 from PIL import ExifTags, Image, ImageOps
 
 from particle_analyzer.analysis import analyze
@@ -101,3 +102,48 @@ def test_a_photo_without_any_number_is_refused():
 def test_a_32_bit_photo_of_one_value_has_no_particles():
     photo = read_photo(encode(np.full((60, 60), 0.5, dtype=np.float32), ".tiff"))
     assert np.unique(photo).size == 1
+
+
+def encode_tiff(image, **how):
+    file = io.BytesIO()
+    tifffile.imwrite(file, image, photometric="rgb", **how)
+    return file.getvalue()
+
+
+@pytest.mark.parametrize("kind", [np.uint8, np.uint16, np.float32])
+@pytest.mark.parametrize("compression", [None, "zlib"])
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+def test_a_tiff_with_all_red_first_then_green_then_blue(kind, compression, byteorder):
+    """OpenCV reads such a file wrongly if the colours have more than 8 bits."""
+    colours = [GRADIENT, GRADIENT[:, ::-1], GRADIENT // 2]  # different, to notice a wrong order
+    pixel_by_pixel = np.stack(colours, axis=-1).astype(kind)
+    plane_by_plane = np.stack(colours).astype(kind)
+    how = {"compression": compression, "byteorder": byteorder}
+
+    result = read_photo(encode_tiff(plane_by_plane, planarconfig="separate", **how))
+    expected = read_photo(encode_tiff(pixel_by_pixel, planarconfig="contig", **how))
+    assert np.array_equal(result, expected)
+
+
+def test_colour_planes_with_transparency_and_16_bits():
+    photo = np.stack([GRADIENT] * 4).astype(np.uint16)
+    data = encode_tiff(photo, planarconfig="separate", extrasamples=["unassalpha"])
+    assert np.array_equal(read_photo(data), read_photo(encode(photo[0], ".tiff")))
+
+
+def test_damaged_colour_planes_get_a_readable_message():
+    planes = np.stack([GRADIENT] * 3).astype(np.uint16)
+    data = encode_tiff(planes, planarconfig="separate", compression="zlib")
+    middle = len(data) // 2
+    broken = data[: middle - 20] + bytes(40) + data[middle + 20 :]
+    with pytest.raises(ValueError, match="can't be read as a photo"):
+        read_photo(broken)
+
+
+def test_the_size_limit_also_holds_for_tiff_files_that_pillow_cannot_read():
+    """A file of a few hundred kB would unpack into gigabytes."""
+    black = np.zeros((7000, 7000, 3), dtype=np.float32)
+    data = encode_tiff(black, compression="zlib")
+    assert len(data) < 1_000_000
+    with pytest.raises(ValueError, match="limit is 40 megapixels"):
+        read_photo(data)

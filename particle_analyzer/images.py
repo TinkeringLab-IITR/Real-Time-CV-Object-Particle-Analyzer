@@ -4,6 +4,7 @@ import io
 
 import cv2
 import numpy as np
+import tifffile
 from PIL import Image
 
 from particle_analyzer.preprocessing import to_grayscale
@@ -17,18 +18,24 @@ MAX_PIXELS = 40_000_000
 # sideways, with a note in the file (EXIF) on how to turn it.
 HOW_TO_READ = cv2.IMREAD_ANYDEPTH | cv2.IMREAD_ANYCOLOR
 
+UNREADABLE = "This file can't be read as a photo. Try PNG, JPEG, TIFF or BMP"
+
 
 def read_photo(data: bytes) -> np.ndarray:
     """The photo in grey, 0 to 255. Raises ValueError with a readable message if that fails."""
-    if _pixel_count(data) > MAX_PIXELS:
+    page = _first_tiff_page(data)
+    if _pixel_count(data, page) > MAX_PIXELS:
         limit = MAX_PIXELS // 1_000_000
         raise ValueError(f"This photo is too large. The limit is {limit} megapixels")
-    try:
-        image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), HOW_TO_READ)
-    except cv2.error:  # an empty file, or an impossibly large picture
-        image = None
+    if page is not None and _has_colour_planes(page):
+        image = _join_colour_planes(page)
+    else:
+        try:
+            image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), HOW_TO_READ)
+        except cv2.error:  # an empty file, or an impossibly large picture
+            image = None
     if image is None:
-        raise ValueError("This file can't be read as a photo. Try PNG, JPEG, TIFF or BMP")
+        raise ValueError(UNREADABLE)
     if image.dtype not in (np.uint8, np.uint16):
         image = _stretch_to_16_bits(image)
     return to_grayscale(image)
@@ -53,8 +60,10 @@ def _stretch_to_16_bits(image: np.ndarray) -> np.ndarray:
     return np.round(values, out=values).astype(np.uint16)
 
 
-def _pixel_count(data: bytes) -> int:
+def _pixel_count(data: bytes, page: tifffile.TiffPage | None) -> int:
     """Width times height, as written at the start of the file. Nothing is unpacked for this."""
+    if page is not None:  # Pillow doesn't know every kind of TIFF, for example 32-bit colour
+        return page.imagewidth * page.imagelength
     try:
         with Image.open(io.BytesIO(data)) as picture:
             return picture.width * picture.height
@@ -62,3 +71,37 @@ def _pixel_count(data: bytes) -> int:
         return MAX_PIXELS + 1
     except (OSError, ValueError, SyntaxError):
         return 0  # not a format that Pillow knows. OpenCV has the last word
+
+
+def _first_tiff_page(data: bytes) -> tifffile.TiffPage | None:
+    """What a TIFF file says about its first picture. None for every other kind of file."""
+    if not data.startswith((b"II", b"MM")):  # how every TIFF starts
+        return None
+    try:
+        return tifffile.TiffFile(io.BytesIO(data)).pages.first
+    except Exception:  # a damaged file can fail in many ways. OpenCV has the last word
+        return None
+
+
+def _has_colour_planes(page: tifffile.TiffPage) -> bool:
+    """Is this a colour photo that OpenCV would get wrong, without saying so?
+
+    Most files store red, green and blue of the first pixel, then of the second one, and so on. A
+    TIFF may also store all the red first, then all the green, then all the blue. With more than 8
+    bits per colour, OpenCV 5.1 then returns numbers that are not even in the file.
+    """
+    return (
+        page.planarconfig == tifffile.PLANARCONFIG.SEPARATE
+        and page.samplesperpixel >= 3
+        and page.bitspersample != 8
+    )
+
+
+def _join_colour_planes(page: tifffile.TiffPage) -> np.ndarray | None:
+    """Read such a photo with tifffile. None if it is damaged or packed in an unknown way."""
+    try:
+        red, green, blue = page.asarray()[:3]  # there can be a fourth one, for transparency
+    except Exception:
+        return None
+    image = np.dstack([blue, green, red])  # the order that OpenCV uses
+    return image.astype(image.dtype.newbyteorder("="))  # some files store each number backwards
