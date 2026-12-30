@@ -299,5 +299,5 @@ on the dataset above. The weights in `models/` are derived from theirs, so AGPL-
 
 ## AI use
 
-I chose this project, set its schedule and directed the work. Claude, Anthropic's AI assistant, contributed
-most of the code under my direction.
+I chose this project, set its schedule and deadline, set up the accounts for the live app and directed the work. Under my
+direction, Claude, Anthropic's AI assistant, contributed most of the code.
