@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "realtime-cv-particle-analyzer"
+version = "1.0.0"
+description = "Real-time Computer Vision Object & Particle Analyzer with Watershed separation, centroid tracking, mm calibration, and lighting robustness."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "opencv-python>=4.8.0",
+    "numpy>=1.24.0",
+]
+
+[project.optional-dependencies]
+ui = [
+    "streamlit>=1.30.0",
+]
+
+[project.scripts]
+particle-analyzer = "main:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = [
+    "analytics",
+    "app_streamlit",
+    "calibration",
+    "capture",
+    "contours",
+    "lighting_benchmark",
+    "main",
+    "preprocess",
+    "record_demo",
+    "synthetic",
+    "tracker",
+    "visualize",
+    "watershed",
+    "week1_demo",
+    "week2_demo",
+    "week3_analyzer",
+]

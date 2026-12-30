@@ -1,0 +1,63 @@
+{
+  "image": "data/sample_coins.jpg",
+  "expected_count": 8,
+  "standard_exact_passes": 4,
+  "robust_passes": 6,
+  "total_conditions": 6,
+  "conditions": [
+    {
+      "condition": "1. Normal Studio (Baseline)",
+      "expected_count": 8,
+      "standard_count": 8,
+      "robust_count": 8,
+      "robust_mean_diam_mm": 21.0,
+      "diam_error_mm": 0.0,
+      "passed": true
+    },
+    {
+      "condition": "2. Low Light (Dim -58%)",
+      "expected_count": 8,
+      "standard_count": 8,
+      "robust_count": 8,
+      "robust_mean_diam_mm": 21.01,
+      "diam_error_mm": 0.01,
+      "passed": true
+    },
+    {
+      "condition": "3. Overexposed / Glare",
+      "expected_count": 8,
+      "standard_count": 8,
+      "robust_count": 8,
+      "robust_mean_diam_mm": 20.98,
+      "diam_error_mm": 0.01,
+      "passed": true
+    },
+    {
+      "condition": "4. Heavy Directional Shadow",
+      "expected_count": 8,
+      "standard_count": 4,
+      "robust_count": 8,
+      "robust_mean_diam_mm": 21.0,
+      "diam_error_mm": 0.0,
+      "passed": true
+    },
+    {
+      "condition": "5. Spotlight Vignette",
+      "expected_count": 8,
+      "standard_count": 1,
+      "robust_count": 8,
+      "robust_mean_diam_mm": 20.98,
+      "diam_error_mm": 0.02,
+      "passed": true
+    },
+    {
+      "condition": "6. High-ISO Sensor Noise",
+      "expected_count": 8,
+      "standard_count": 8,
+      "robust_count": 8,
+      "robust_mean_diam_mm": 21.04,
+      "diam_error_mm": 0.04,
+      "passed": true
+    }
+  ]
+}
