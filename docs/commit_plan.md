@@ -78,3 +78,30 @@ git tag m3 && git push -u origin main --tags
 `pytest` passes after every Stage 3 commit (84 tests from commit 2 on; commit 1 adds code with no new tests, so the 50 earlier tests still pass).
 
 **Using the GitHub web editor instead of git:** do the same five steps in the same order. For each row, open the folder on github.com, choose *Add file → Upload files* (or *Create new file* and paste), add only that row's files, and paste the commit message into the *Commit changes* box. For the tag, use *Releases → Draft a new release → Choose a tag → type `m3` → Create new tag*.
+
+---
+
+# Stage 4 commit plan (morphological clean-up)
+
+Run from the repo root on top of the Stage 3 commits (tag `m3`). `pytest` passes after every commit.
+
+| # | Files | Commit message |
+|---|---|---|
+| 1 | `src/psa/segment.py` | `feat(segment): make_kernel, morph, clean_mask, remove_small_objects, count_components and refine_mask` |
+| 2 | `tests/test_morphology.py` | `test(segment): kernels, erosion/dilation by hand, opening/closing properties, size bias, refine_mask` |
+| 3 | `docs/stage4_concepts.md` | `docs: stage 4 concept notes (structuring elements, opening vs closing, size bias, border bias)` |
+| 4 | `notebooks/04_morphology.ipynb` | `docs(notebook): 04 morphology with step-by-step masks and count vs kernel size` |
+| 5 | `docs/commit_plan.md`, `README.md`, `src/psa/__init__.py`, `pyproject.toml` | `docs: README for stage 4 and version 0.4.0` |
+
+```bash
+git add src/psa/segment.py && git commit -m "feat(segment): make_kernel, morph, clean_mask, remove_small_objects, count_components and refine_mask"
+git add tests/test_morphology.py && git commit -m "test(segment): kernels, erosion/dilation by hand, opening/closing properties, size bias, refine_mask"
+git add docs/stage4_concepts.md && git commit -m "docs: stage 4 concept notes (structuring elements, opening vs closing, size bias, border bias)"
+git add notebooks/04_morphology.ipynb && git commit -m "docs(notebook): 04 morphology with step-by-step masks and count vs kernel size"
+git add docs/commit_plan.md README.md src/psa/__init__.py pyproject.toml && git commit -m "docs: README for stage 4 and version 0.4.0"
+git tag m4 && git push -u origin main --tags
+```
+
+`pytest` passes after every Stage 4 commit (133 tests from commit 2 on; commit 1 adds code only, so the 84 earlier tests still pass).
+
+**GitHub web editor:** same five rows in the same order (*Add file → Upload files*, one row per commit, paste the message). Tag: *Releases → Draft a new release → Choose a tag → `m4` → Create new tag*.

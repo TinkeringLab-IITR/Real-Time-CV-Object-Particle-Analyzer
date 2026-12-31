@@ -8,6 +8,12 @@ The one function most users need is :func:`threshold`::
     mask, t = threshold(img, "manual", value=120)           # you pick T
     mask, t = threshold(img, invert=True)                   # dark particles on a light background
 
+Stage 4 adds morphological clean-up of that mask::
+
+    mask = clean_mask(mask, open_ksize=3, close_ksize=5)    # remove specks, seal gaps
+    mask = remove_small_objects(mask, min_area_px=20)       # drop blobs below 20 px
+    mask = refine_mask(mask)                                # open -> close -> fill -> size filter -> border
+
 Conventions
 -----------
 * Input is a single-channel ``(H, W)`` image: ``uint8``, ``uint16`` or float
@@ -47,6 +53,16 @@ __all__ = [
     "clear_border",
     "mask_iou",
     "METHODS",
+    # stage 4: morphology
+    "make_kernel",
+    "morph",
+    "clean_mask",
+    "remove_small_objects",
+    "count_components",
+    "refine_mask",
+    "KERNEL_SHAPES",
+    "MORPH_OPS",
+    "REFINE_DEFAULTS",
 ]
 
 METHODS = ("otsu", "triangle", "adaptive", "manual")
@@ -450,3 +466,198 @@ def mask_iou(a: np.ndarray, b: np.ndarray) -> float:
         raise ValueError(f"mask_iou: shapes differ, {a.shape} vs {b.shape}.")
     union = np.count_nonzero(a | b)
     return 1.0 if union == 0 else np.count_nonzero(a & b) / union
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: morphological clean-up
+# ---------------------------------------------------------------------------
+#
+# Morphology looks only at the *shape* of the white regions of a mask, never
+# at grey levels. Every operation slides a small binary stencil, the
+# structuring element (kernel), over the mask:
+#
+#   erosion   a pixel stays white only if the WHOLE kernel fits inside white
+#             (a minimum filter): particles shrink, specks smaller than the
+#             kernel vanish, thin bridges break.
+#   dilation  a pixel becomes white if the kernel touches ANY white pixel
+#             (a maximum filter): particles grow, small holes and gaps close.
+#   opening   erosion then dilation: removes what the kernel cannot fit in,
+#             roughly keeps the size of everything else.
+#   closing   dilation then erosion: fills what the kernel cannot fit in
+#             (holes, gaps, notches), roughly keeps the size of the rest.
+
+KERNEL_SHAPES = ("ellipse", "rect", "cross")
+MORPH_OPS = ("erode", "dilate", "open", "close")
+
+_CV_SHAPES = {"rect": cv2.MORPH_RECT, "cross": cv2.MORPH_CROSS}
+_CV_OPS = {"erode": cv2.MORPH_ERODE, "dilate": cv2.MORPH_DILATE, "open": cv2.MORPH_OPEN, "close": cv2.MORPH_CLOSE}
+
+# defaults of refine_mask(), in one place so the pipeline and the app reuse them
+REFINE_DEFAULTS: dict[str, Any] = {
+    "open_ksize": 3,
+    "close_ksize": 3,
+    "iterations": 1,
+    "kernel_shape": "ellipse",
+    "fill": True,
+    "min_area_px": 20,
+    "drop_border": True,
+    "border_buffer": 0,
+}
+
+
+def _choice(value: object, options: tuple[str, ...], name: str) -> str:
+    if value not in options:
+        hint = difflib.get_close_matches(str(value), options, n=1)
+        extra = f" Did you mean '{hint[0]}'?" if hint else ""
+        raise ValueError(f"Unknown {name} '{value}'. Choose one of {list(options)}.{extra}")
+    return str(value)
+
+
+def _check_int(value: object, name: str, minimum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise TypeError(f"{name} must be an int, got {type(value).__name__} ({value!r}).")
+    if value < minimum:
+        raise ValueError(f"{name} must be >= {minimum}, got {value}.")
+    return int(value)
+
+
+def make_kernel(ksize: int = 3, shape: str = "ellipse") -> np.ndarray:
+    """Structuring element: a ``ksize`` x ``ksize`` ``uint8`` array of 0/1.
+
+    * ``"ellipse"``: a digital disc of radius ``r = ksize // 2`` (pixels with
+      ``x**2 + y**2 <= r**2``, the same as ``skimage.morphology.disk``). Treats
+      every direction the same, so it changes round particles evenly; the
+      default for particles. Built here rather than with OpenCV's
+      ``MORPH_ELLIPSE`` because that one is not symmetric for some sizes (its
+      5x5 is wider than it is tall), which would stretch particles sideways.
+    * ``"rect"``: a full square. Fastest (OpenCV splits it into a row and a
+      column pass) but it reaches further along diagonals (by sqrt 2), so round
+      particles become slightly square.
+    * ``"cross"``: a plus sign, one pixel thick; the gentlest.
+
+    ``ksize`` must be odd so the kernel has a centre pixel. ``ksize=1`` is the
+    identity (a single pixel), handy as an "off" value in parameter sweeps.
+    """
+    ksize = _check_int(ksize, "ksize", 1)
+    if ksize % 2 == 0:
+        raise ValueError(f"ksize must be odd so the kernel has a centre pixel, got {ksize}. Try {ksize + 1}.")
+    shape = _choice(shape, KERNEL_SHAPES, "kernel_shape")
+    if shape == "ellipse":
+        r = ksize // 2
+        y, x = np.mgrid[-r:r + 1, -r:r + 1]
+        return (x * x + y * y <= r * r).astype(np.uint8)
+    return cv2.getStructuringElement(_CV_SHAPES[shape], (ksize, ksize))
+
+
+def morph(
+    mask: np.ndarray,
+    op: str,
+    ksize: int = 3,
+    iterations: int = 1,
+    kernel_shape: str = "ellipse",
+) -> np.ndarray:
+    """One morphological operation (``"erode"``, ``"dilate"``, ``"open"``, ``"close"``).
+
+    ``iterations`` repeats the erosion/dilation step(s): ``open`` with 2
+    iterations is erode, erode, dilate, dilate, which behaves like a kernel
+    about twice as large. Pixels outside the image are treated as "neutral"
+    (OpenCV's default), so particles touching the frame are not eroded from
+    the outside. Returns a new ``uint8`` 0/255 mask.
+    """
+    mask = _check_mask(mask, "morph")
+    op = _choice(op, MORPH_OPS, "op")
+    iterations = _check_int(iterations, "iterations", 1)
+    kernel = make_kernel(ksize, kernel_shape)
+    fg = _to_mask(mask > 0)
+    return cv2.morphologyEx(fg, _CV_OPS[op], kernel, iterations=iterations)
+
+
+def clean_mask(
+    mask: np.ndarray,
+    open_ksize: int = 3,
+    close_ksize: int = 3,
+    iterations: int = 1,
+    kernel_shape: str = "ellipse",
+) -> np.ndarray:
+    """Opening (remove specks, cut thin bridges) followed by closing (fill pinholes, seal gaps).
+
+    Set a size to 0 or 1 to skip that step. Opening comes first on purpose:
+    closing first would glue noise specks onto nearby particles before
+    opening had a chance to remove them.
+
+    Size bias, in one line: opening deletes every particle narrower than
+    ``open_ksize`` and rounds off corners (sizes slightly smaller); closing
+    fills notches and merges particles closer than ``close_ksize`` (sizes
+    larger, counts lower). Keep both kernels well below the smallest particle.
+    """
+    mask = _check_mask(mask, "clean_mask")
+    out = _to_mask(mask > 0)
+    for op, k in (("open", open_ksize), ("close", close_ksize)):
+        k = _check_int(k, f"{op}_ksize", 0)
+        if k > 1:
+            out = morph(out, op, k, iterations, kernel_shape)
+    return out
+
+
+def remove_small_objects(mask: np.ndarray, min_area_px: int = 20, connectivity: int = 8) -> np.ndarray:
+    """Delete connected blobs with fewer than ``min_area_px`` pixels.
+
+    Unlike opening, this never changes the shape of the particles it keeps:
+    a blob is either kept exactly or removed whole. Choose ``min_area_px``
+    from the smallest particle you trust (see the pixelation rule of thumb
+    in ``docs/stage4_concepts.md``); a disc of diameter d has about
+    ``pi * d**2 / 4`` pixels (d = 5 px -> ~20 px).
+    """
+    mask = _check_mask(mask, "remove_small_objects")
+    min_area_px = _check_int(min_area_px, "min_area_px", 0)
+    if connectivity not in (4, 8):
+        raise ValueError(f"connectivity must be 4 or 8, got {connectivity!r}.")
+    fg = (mask > 0).astype(np.uint8)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(fg, connectivity=connectivity)
+    keep = stats[:, cv2.CC_STAT_AREA] >= min_area_px
+    keep[0] = False  # label 0 is the background
+    return _to_mask(keep[labels])
+
+
+def count_components(mask: np.ndarray, connectivity: int = 8) -> int:
+    """Number of separate white blobs in a mask (a quick particle count).
+
+    ``connectivity=8`` joins diagonal neighbours into one blob, 4 does not.
+    """
+    mask = _check_mask(mask, "count_components")
+    if connectivity not in (4, 8):
+        raise ValueError(f"connectivity must be 4 or 8, got {connectivity!r}.")
+    n, _ = cv2.connectedComponents((mask > 0).astype(np.uint8), connectivity=connectivity)
+    return int(n - 1)
+
+
+def refine_mask(
+    mask: np.ndarray,
+    open_ksize: int = REFINE_DEFAULTS["open_ksize"],
+    close_ksize: int = REFINE_DEFAULTS["close_ksize"],
+    iterations: int = REFINE_DEFAULTS["iterations"],
+    kernel_shape: str = REFINE_DEFAULTS["kernel_shape"],
+    fill: bool = REFINE_DEFAULTS["fill"],
+    min_area_px: int = REFINE_DEFAULTS["min_area_px"],
+    drop_border: bool = REFINE_DEFAULTS["drop_border"],
+    border_buffer: int = REFINE_DEFAULTS["border_buffer"],
+) -> np.ndarray:
+    """The whole Stage 4 clean-up in a fixed, sensible order.
+
+    1. :func:`clean_mask`: opening then closing;
+    2. :func:`fill_holes` (if ``fill``): closing sealed the rims, now fill them;
+    3. :func:`remove_small_objects`: drop what is left below ``min_area_px``;
+    4. :func:`clear_border` (if ``drop_border``): drop particles cut by the frame.
+
+    The size filter runs after the morphology because opening can break a
+    blob into pieces that are then too small, and before the border step
+    so that edge debris does not matter either way.
+    """
+    out = clean_mask(mask, open_ksize, close_ksize, iterations, kernel_shape)
+    if fill:
+        out = fill_holes(out)
+    if min_area_px > 0:
+        out = remove_small_objects(out, min_area_px)
+    if drop_border:
+        out = clear_border(out, border_buffer)
+    return out

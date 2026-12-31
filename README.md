@@ -2,7 +2,7 @@
 
 > Measure the size of particles, grains, cells or droplets in microscope and camera images, from a photo or a live webcam, with plain Python and OpenCV.
 
-![status](https://img.shields.io/badge/stage-3%20of%20N-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+![status](https://img.shields.io/badge/stage-4%20of%2013-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
 ## Use cases
 
@@ -17,7 +17,8 @@
 - [x] Synthetic particle images with known ground truth (`psa.synthetic`)
 - [x] Pre-processing: denoise, background correction, contrast (CLAHE) in one configurable chain (`psa.preprocess`)
 - [x] Thresholding into a binary mask: Otsu, triangle, adaptive, manual, one `invert` flag for dark particles (`psa.segment`)
-- [ ] Mask clean-up (morphology, size filter) and watershed for touching particles
+- [x] Mask clean-up: opening/closing with a disc, hole filling, size filter, border clearing (`psa.segment.refine_mask`)
+- [ ] Watershed for touching particles
 - [ ] Measurement: area, equivalent diameter, Feret diameter, circularity
 - [ ] Pixel-to-micron calibration (scale bar or known reference object)
 - [ ] Size distribution histogram, D10 / D50 / D90, CSV export
@@ -33,7 +34,7 @@ particle-size-analyzer/
 │   ├── io.py           # load_image, to_rgb, image_info
 │   ├── synthetic.py    # random-circle images with ground truth, degrade()
 │   ├── preprocess.py   # to_gray, denoise, enhance_contrast, correct_background, preprocess
-│   └── segment.py      # threshold, fill_holes, clear_border, guess_invert, mask_iou
+│   └── segment.py      # threshold, fill_holes, clear_border, mask_iou; clean_mask, remove_small_objects, refine_mask
 ├── scripts/
 │   └── make_samples.py # fills data/samples/
 ├── tests/              # pytest tests
@@ -80,6 +81,15 @@ particle-size-analyzer/
    mask, _ = threshold(clean, "adaptive", block_size=101, C=10)   # uneven lighting
    mask, t = threshold(clean, invert=True)            # dark particles on a light background
    mask = clear_border(fill_holes(mask))              # fill ring-shaped particles, drop edge-cut ones
+   ```
+
+6. Clean the mask (Stage 4):
+
+   ```python
+   from psa.segment import refine_mask, clean_mask, remove_small_objects, count_components
+   mask = refine_mask(mask)                           # open 3 -> close 3 -> fill holes -> drop < 20 px -> clear border
+   mask = refine_mask(mask, open_ksize=5, close_ksize=0, min_area_px=50)   # your own settings
+   print(count_components(mask), "particles")
    ```
 
 ## How to run locally
