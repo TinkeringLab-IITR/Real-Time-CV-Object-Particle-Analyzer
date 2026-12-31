@@ -1,0 +1,41 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- Jupyter / Colab ---
+.ipynb_checkpoints/
+sample_data/          # Colab's default demo folder
+*.ipynb_meta
+drive/                # if you symlink Google Drive into the repo
+
+# --- Data and outputs (regenerate instead of committing) ---
+data/samples/*
+!data/samples/.gitkeep
+data/raw/
+outputs/
+*.tif
+*.tiff
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# --- Secrets ---
+.env
