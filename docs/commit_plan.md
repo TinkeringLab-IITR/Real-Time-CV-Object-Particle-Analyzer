@@ -105,3 +105,32 @@ git tag m4 && git push -u origin main --tags
 `pytest` passes after every Stage 4 commit (133 tests from commit 2 on; commit 1 adds code only, so the 84 earlier tests still pass).
 
 **GitHub web editor:** same five rows in the same order (*Add file → Upload files*, one row per commit, paste the message). Tag: *Releases → Draft a new release → Choose a tag → `m4` → Create new tag*.
+
+---
+
+# Stage 5 commit plan (contours, counting, area)
+
+Run from the repo root on top of the Stage 4 commits (tag `m4`). `pytest` passes after every commit.
+
+| # | Files | Commit message |
+|---|---|---|
+| 1 | `src/psa/measure.py`, `requirements.txt`, `pyproject.toml` | `feat(measure): label_mask, find_particles and basic_measurements (pandas table)` |
+| 2 | `src/psa/visualize.py`, `src/psa/pipeline.py` | `feat(pipeline): draw_overlay and analyze_image with one config dict` |
+| 3 | `tests/test_measure.py`, `tests/test_pipeline.py` | `test: counting, Pick's theorem, centroids vs answer key, pipeline configs` |
+| 4 | `docs/stage5_concepts.md`, `notebooks/05_contours.ipynb` | `docs: stage 5 concepts and notebook 05 (labels, contours, shoelace, answer-key check)` |
+| 5 | `docs/commit_plan.md`, `README.md`, `src/psa/__init__.py` | `docs: README for stage 5 and version 0.5.0` |
+
+Commit 1 takes the final `pyproject.toml` (pandas dependency and version 0.5.0). In Colab, run `!pip install -q -e .` again after pulling commit 1 so pandas is installed.
+
+```bash
+git add src/psa/measure.py requirements.txt pyproject.toml && git commit -m "feat(measure): label_mask, find_particles and basic_measurements (pandas table)"
+git add src/psa/visualize.py src/psa/pipeline.py && git commit -m "feat(pipeline): draw_overlay and analyze_image with one config dict"
+git add tests/test_measure.py tests/test_pipeline.py && git commit -m "test: counting, Pick's theorem, centroids vs answer key, pipeline configs"
+git add docs/stage5_concepts.md notebooks/05_contours.ipynb && git commit -m "docs: stage 5 concepts and notebook 05 (labels, contours, shoelace, answer-key check)"
+git add docs/commit_plan.md README.md src/psa/__init__.py && git commit -m "docs: README for stage 5 and version 0.5.0"
+git tag m5 && git push -u origin main --tags
+```
+
+`pytest` passes after every Stage 5 commit (178 tests from commit 3 on).
+
+**GitHub web editor:** same five rows in order (*Add file → Upload files*, one row per commit). Tag: *Releases → Draft a new release → Choose a tag → `m5` → Create new tag*.

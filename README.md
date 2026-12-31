@@ -2,7 +2,7 @@
 
 > Measure the size of particles, grains, cells or droplets in microscope and camera images, from a photo or a live webcam, with plain Python and OpenCV.
 
-![status](https://img.shields.io/badge/stage-4%20of%2013-blue) ![license](https://img.shields.io/badge/license-MIT-green)
+![status](https://img.shields.io/badge/stage-5%20of%2013-blue) ![license](https://img.shields.io/badge/license-MIT-green)
 
 ## Use cases
 
@@ -19,7 +19,9 @@
 - [x] Thresholding into a binary mask: Otsu, triangle, adaptive, manual, one `invert` flag for dark particles (`psa.segment`)
 - [x] Mask clean-up: opening/closing with a disc, hole filling, size filter, border clearing (`psa.segment.refine_mask`)
 - [ ] Watershed for touching particles
-- [ ] Measurement: area, equivalent diameter, Feret diameter, circularity
+- [x] Particle finding and counting: labels, contours, pixel area, perimeter, centroid (`psa.measure`), overlays (`psa.visualize`)
+- [x] One-call pipeline with a single config dict (`psa.pipeline.analyze_image`)
+- [ ] Size and shape: equivalent diameter, Feret diameter, circularity
 - [ ] Pixel-to-micron calibration (scale bar or known reference object)
 - [ ] Size distribution histogram, D10 / D50 / D90, CSV export
 - [ ] Real-time mode with webcam overlay
@@ -34,7 +36,10 @@ particle-size-analyzer/
 │   ├── io.py           # load_image, to_rgb, image_info
 │   ├── synthetic.py    # random-circle images with ground truth, degrade()
 │   ├── preprocess.py   # to_gray, denoise, enhance_contrast, correct_background, preprocess
-│   └── segment.py      # threshold, fill_holes, clear_border, mask_iou; clean_mask, remove_small_objects, refine_mask
+│   ├── segment.py      # threshold, fill_holes, clear_border, mask_iou; clean_mask, remove_small_objects, refine_mask
+│   ├── measure.py      # label_mask, find_particles, basic_measurements
+│   ├── visualize.py    # draw_overlay
+│   └── pipeline.py     # analyze_image: load -> preprocess -> threshold -> refine -> measure
 ├── scripts/
 │   └── make_samples.py # fills data/samples/
 ├── tests/              # pytest tests
@@ -90,6 +95,16 @@ particle-size-analyzer/
    mask = refine_mask(mask)                           # open 3 -> close 3 -> fill holes -> drop < 20 px -> clear border
    mask = refine_mask(mask, open_ksize=5, close_ksize=0, min_area_px=50)   # your own settings
    print(count_components(mask), "particles")
+   ```
+
+7. Count and measure every particle (Stage 5):
+
+   ```python
+   from psa.pipeline import analyze_image
+   res = analyze_image("data/samples/synthetic_circles.png")      # or a NumPy image
+   print(len(res.df), "particles"); res.df.head()                  # id, area_px, perimeter_px, centroid_x/y, ...
+   import matplotlib.pyplot as plt; plt.imshow(res.overlay)        # outlines + ids
+   res = analyze_image(img, {"polarity": "dark", "refine": {"open_ksize": 5}})   # change only what you need
    ```
 
 ## How to run locally

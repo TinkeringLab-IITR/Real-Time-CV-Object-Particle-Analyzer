@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psa"
-version = "0.4.0"
+version = "0.5.0"
 description = "Particle Size Analyzer: measure particles in images with OpenCV"
 readme = "README.md"
 license = { text = "MIT" }
@@ -13,6 +13,7 @@ dependencies = [
     "numpy>=1.26",
     "opencv-python-headless>=4.9",
     "matplotlib>=3.8",
+    "pandas>=2.1",
     "tifffile>=2024.2.12",
 ]
 
