@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.env
+.streamlit/secrets.toml
+# Large data and model weights stay out of git
+data/raw/
+data/downloads/
+*.pt
+!models/*.pt
+runs/
+.DS_Store
