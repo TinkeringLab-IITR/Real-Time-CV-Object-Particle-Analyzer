@@ -5,5 +5,7 @@ runs/
 datasets/
 particle_yolo_dataset/
 *.pt
-!weights/best.pt
+weights/best.pt
 .env
+.streamlit/
+sample_images/
