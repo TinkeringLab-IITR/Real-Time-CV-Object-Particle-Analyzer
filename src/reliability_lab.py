@@ -215,7 +215,7 @@ def render_sensitivity(image, settings):
     scale = settings["scale"]
 
     for threshold in [0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90]:
-        contours, _ = segment_particles(
+        contours, _, instances = segment_particles(
             image,
             method="watershed",
             min_area=settings["min_area"],
@@ -226,12 +226,12 @@ def render_sensitivity(image, settings):
             threshold_method=settings.get("threshold_method", "otsu"),
             adaptive_block_size=settings.get("adaptive_block_size", 51),
             adaptive_offset=settings.get("adaptive_offset", 5),
-            blur_sigma=settings.get("blur_sigma", 0.0)
+            blur_sigma=settings.get("blur_sigma", 0.0), return_instances=True
         )
 
         measurements = measure_particles(
             contours, image.shape, scale,
-            settings.get("shape_profile", "rounded")
+            settings.get("shape_profile", "rounded"), instances=instances
         )
         stats = calculate_statistics(measurements, scale is not None)
 
@@ -290,7 +290,7 @@ def render_reliability_lab(settings):
 
     for case in cases:
         for method in METHOD_NAMES:
-            contours, binary = segment_particles(
+            contours, binary, instances = segment_particles(
                 case["image"],
                 method=method,
                 min_area=settings["min_area"],
@@ -306,12 +306,12 @@ def render_reliability_lab(settings):
                 edge_sigma=settings.get("edge_sigma", 2.5),
                 edge_prominence=settings.get("edge_prominence", 4.0),
                 edge_quantile=settings.get("edge_quantile", 0.9),
-                edge_support=settings.get("edge_support", 0.7)
+                edge_support=settings.get("edge_support", 0.7), return_instances=True
             )
 
             measurements = measure_particles(
                 contours, case["image"].shape,
-                shape_profile=settings.get("shape_profile", "rounded")
+                shape_profile=settings.get("shape_profile", "rounded"), instances=instances
             )
 
             if method in ("watershed", "peak_watershed"):
@@ -331,6 +331,7 @@ def render_reliability_lab(settings):
             detailed[(case["name"], method)] = {
                 "image": case["image"],
                 "contours": contours,
+                "instances": instances,
                 "measurements": measurements,
                 "comparisons": comparisons
             }
@@ -383,7 +384,7 @@ def render_reliability_lab(settings):
             selected["image"],
             selected["contours"],
             selected["measurements"],
-            show_ids=settings.get("show_ids", True)
+            show_ids=settings.get("show_ids", True), instances=selected["instances"]
         ),
         caption="Detected particles",
         channels="BGR",

@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image
 
 from src.measurements import measure_particles
+from src.mask_contours import contour_instance
 from src.segmentation import segment_particles
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,32 +95,19 @@ def reference_areas(labels):
     }
 
 
-def contour_candidates(contours, labels, areas, threshold=IOU_THRESHOLD):
+def mask_candidates(instances, labels, areas, threshold=IOU_THRESHOLD):
     candidates = {}
-    height, width = labels.shape
-
-    for index, contour in enumerate(contours):
-        x, y, w, h = cv2.boundingRect(contour)
-        if x < 0 or y < 0 or x + w > width or y + h > height:
-            raise ValueError("Detected contour lies outside image bounds.")
-
-        region = np.zeros((h, w), dtype=np.uint8)
-        shifted = contour - np.array([x, y], dtype=np.int32)
-        cv2.drawContours(region, [shifted], -1, 1, cv2.FILLED)
-        pixels = region.astype(bool)
-        predicted_area = int(np.count_nonzero(pixels))
-
-        overlapping, counts = np.unique(
-            labels[y:y + h, x:x + w][pixels], return_counts=True
-        )
+    for index, instance in enumerate(instances):
+        pixels = instance.pixels
+        actual = labels[instance.slices(labels.shape)]
+        overlapping, counts = np.unique(actual[pixels], return_counts=True)
         edges = []
 
         for label, intersection in zip(overlapping, counts):
             label = int(label)
             if label == 0:
                 continue
-
-            union = predicted_area + areas[label] - int(intersection)
+            union = instance.area + areas[label] - int(intersection)
             iou = int(intersection) / union
             if iou >= threshold:
                 edges.append((label, iou))
@@ -127,6 +115,11 @@ def contour_candidates(contours, labels, areas, threshold=IOU_THRESHOLD):
         candidates[index] = sorted(edges, key=lambda edge: (-edge[1], edge[0]))
 
     return candidates
+
+
+def contour_candidates(contours, labels, areas, threshold=IOU_THRESHOLD):
+    instances = [contour_instance(c, labels.shape) for c in contours]
+    return mask_candidates(instances, labels, areas, threshold)
 
 
 def maximum_matching(candidates):
@@ -192,18 +185,29 @@ def detection_metrics(tp, fp, fn):
     }
 
 
-def evaluate_instances(contours, measurements, labels, threshold=IOU_THRESHOLD):
+def evaluate_instances(contours, measurements, labels, threshold=IOU_THRESHOLD, instances=None):
+    if instances is None:
+        instances = [contour_instance(c, labels.shape) for c in contours]
+    elif contours is not None and len(contours) != len(instances):
+        raise ValueError("Contour and instance mask counts must match")
+    return evaluate_masks(instances, measurements, labels, threshold)
+
+
+def evaluate_masks(instances, measurements, labels, threshold=IOU_THRESHOLD):
     if not 0 < threshold <= 1:
         raise ValueError("IoU threshold must be in (0, 1].")
 
     measurement_by_id = {
         int(particle["particle_id"]) - 1: particle for particle in measurements
     }
-    if set(measurement_by_id) != set(range(len(contours))):
-        raise ValueError("Each detected contour must have one measurement.")
+    if set(measurement_by_id) != set(range(len(instances))):
+        raise ValueError("Each detected instance must have one measurement.")
 
+    for index, instance in enumerate(instances):
+        if measurement_by_id[index]["area_px2"] != instance.area:
+            raise ValueError("Measured area differs from the evaluated instance mask")
     areas = reference_areas(labels)
-    candidates = contour_candidates(contours, labels, areas, threshold)
+    candidates = mask_candidates(instances, labels, areas, threshold)
     matched = maximum_matching(candidates)
     matches = []
 
@@ -224,11 +228,11 @@ def evaluate_instances(contours, measurements, labels, threshold=IOU_THRESHOLD):
         })
 
     tp = len(matches)
-    fp = len(contours) - tp
+    fp = len(instances) - tp
     fn = len(areas) - tp
     return {
         "reference_count": len(areas),
-        "detected_count": len(contours),
+        "detected_count": len(instances),
         "tp": tp,
         "fp": fp,
         "fn": fn,
@@ -341,13 +345,13 @@ def run_benchmark(data_root):
 
         for method in ("otsu", "adaptive"):
             start = time.perf_counter()
-            contours, _ = segment_particles(
-                image, polarity=polarity, threshold_method=method, **SETTINGS
+            contours, _, instances = segment_particles(
+                image, polarity=polarity, threshold_method=method, return_instances=True, **SETTINGS
             )
-            measurements = measure_particles(contours, image.shape)
+            measurements = measure_particles(contours, image.shape, instances=instances)
             elapsed = (time.perf_counter() - start) * 1000
 
-            result, details = evaluate_instances(contours, measurements, labels)
+            result, details = evaluate_instances(contours, measurements, labels, instances=instances)
             rows.append({
                 "image_id": image_id,
                 "threshold": method,
@@ -384,6 +388,7 @@ def run_benchmark(data_root):
         "dataset_url": DATASET_URL,
         "selection": "First eight IDs from the published EMPS test split",
         "iou_threshold": IOU_THRESHOLD,
+        "prediction_geometry": "Preserved per-instance pixel masks",
         "segmentation_settings": SETTINGS,
         "polarity_rule": (
             "Choose the Otsu foreground class occupying less image border; "

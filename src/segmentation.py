@@ -1,6 +1,7 @@
 import cv2
 import numpy as np
 from pathlib import Path
+from src.mask_contours import component_instance
 
 
 METHOD_NAMES = {
@@ -119,9 +120,10 @@ def external_contours(mask):
     return list(contours)
 
 
-def watershed_contours(binary, seed_ratio=0.75, min_area=50):
+def watershed_contours(binary, seed_ratio=0.75, min_area=50, return_instances=False):
     count, labels, stats, _ = cv2.connectedComponentsWithStats(binary)
     contours = []
+    instances = []
     padding = 2
 
     for component_id in range(1, count):
@@ -150,9 +152,10 @@ def watershed_contours(binary, seed_ratio=0.75, min_area=50):
         offset = np.array([x - padding, y - padding], dtype=np.int32)
 
         if seed_count <= 2:
-            contours.extend(
-                contour + offset for contour in external_contours(padded)
-            )
+            _, components = cv2.connectedComponents(padded)
+            for contour in external_contours(padded):
+                contours.append(contour + offset)
+                instances.append(component_instance(contour, components, x-padding, y-padding))
             continue
 
         markers = seed_labels + 1
@@ -172,8 +175,10 @@ def watershed_contours(binary, seed_ratio=0.75, min_area=50):
             if regions:
                 contour = max(regions, key=cv2.contourArea)
                 contours.append(contour + offset)
+                _, components = cv2.connectedComponents(region)
+                instances.append(component_instance(contour, components, x-padding, y-padding))
 
-    return contours
+    return (contours, instances) if return_instances else contours
 
 
 def segment_particles(image, method="contours", min_area=50,
@@ -183,16 +188,19 @@ def segment_particles(image, method="contours", min_area=50,
                       adaptive_offset=5, blur_sigma=0.0,
                       peak_prominence=3.0, edge_sigma=2.5,
                       edge_prominence=4.0, edge_quantile=0.9,
-                      edge_support=0.7):
+                      edge_support=0.7, return_instances=False):
 
     if method == "edge_watershed":
         from src.advanced_segmentation import edge_watershed
 
-        contours, mask = edge_watershed(
+        contours, mask, instances = edge_watershed(
             image, min_area, edge_sigma, edge_prominence,
-            edge_quantile, edge_support, enhance_contrast
+            edge_quantile, edge_support, enhance_contrast, return_instances=True
         )
-        return sorted(contours, key=cv2.contourArea), mask
+        ordered = sorted(zip(contours, instances), key=lambda item: cv2.contourArea(item[0]))
+        contours = [c for c, _ in ordered]
+        instances = [m for _, m in ordered]
+        return (contours, mask, instances) if return_instances else (contours, mask)
 
     binary = preprocess_image(
         image, polarity, repair_mask, enhance_contrast,
@@ -201,23 +209,27 @@ def segment_particles(image, method="contours", min_area=50,
 
     if method == "contours":
         contours = external_contours(binary)
+        _, components = cv2.connectedComponents(binary)
+        instances = [component_instance(c, components) for c in contours]
 
     elif method == "watershed":
-        contours = watershed_contours(binary, seed_ratio, min_area)
+        contours, instances = watershed_contours(binary, seed_ratio, min_area, return_instances=True)
 
     elif method == "peak_watershed":
         from src.advanced_segmentation import peak_watershed
 
-        contours = peak_watershed(binary, min_area, peak_prominence)
+        contours, instances = peak_watershed(binary, min_area, peak_prominence, return_instances=True)
 
     else:
         raise ValueError("Invalid segmentation method")
 
-    contours = [
-        c for c in contours if cv2.contourArea(c) >= min_area
-    ]
-
-    return sorted(contours, key=cv2.contourArea), binary
+    ordered = sorted(
+        ((c, m) for c, m in zip(contours, instances) if cv2.contourArea(c) >= min_area),
+        key=lambda item: cv2.contourArea(item[0])
+    )
+    contours = [c for c, _ in ordered]
+    instances = [m for _, m in ordered]
+    return (contours, binary, instances) if return_instances else (contours, binary)
 
 
 def draw_preview(image, contours, title):

@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 
 
-def create_overlay(image, contours, measurements, show_ids=True):
+def create_overlay(image, contours, measurements, show_ids=True, instances=None):
     output = image.copy()
     layer = image.copy()
 
@@ -33,7 +33,11 @@ def create_overlay(image, contours, measurements, show_ids=True):
 
         color = tuple(int(value) for value in color)
 
-        cv2.drawContours(layer, [contour], -1, color, -1)
+        if instances is None:
+            cv2.drawContours(layer, [contour], -1, color, -1)
+        else:
+            instance = instances[index]
+            layer[instance.slices(image.shape)][instance.pixels] = color
 
     output = cv2.addWeighted(layer, 0.45, output, 0.55, 0)
 
@@ -44,7 +48,15 @@ def create_overlay(image, contours, measurements, show_ids=True):
 
         border = (0, 0, 255) if warning else (60, 180, 60)
 
-        cv2.drawContours(output, [contour], -1, border, 2)
+        if instances is None:
+            cv2.drawContours(output, [contour], -1, border, 2)
+        else:
+            instance = instances[particle["particle_id"] - 1]
+            boundaries, _ = cv2.findContours(
+                instance.pixels.astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE
+            )
+            cv2.drawContours(output, boundaries, -1, border, 2,
+                             offset=(instance.x, instance.y))
 
         if show_ids:
             x = int(particle["centroid_x"])

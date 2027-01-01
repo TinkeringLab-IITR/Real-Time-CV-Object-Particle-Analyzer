@@ -38,7 +38,7 @@ def analyze(image, method, min_area, seed_ratio, polarity, scale,
             edge_support=0.7):
     start = time.perf_counter()
 
-    contours, mask = segment_particles(
+    contours, mask, instances = segment_particles(
 
         image,
         method=method,
@@ -55,19 +55,20 @@ def analyze(image, method, min_area, seed_ratio, polarity, scale,
         edge_sigma=edge_sigma,
         edge_prominence=edge_prominence,
         edge_quantile=edge_quantile,
-        edge_support=edge_support
+        edge_support=edge_support, return_instances=True
     )
     measurements = measure_particles(
-        contours, image.shape, scale, shape_profile
+        contours, image.shape, scale, shape_profile, instances=instances
     )
     if method in ("watershed", "peak_watershed"):
         flag_split_regions(contours, mask, measurements)
 
     stats = calculate_statistics(measurements, scale is not None)
-    overlay = create_overlay(image, contours, measurements, show_ids)
+    overlay = create_overlay(image, contours, measurements, show_ids, instances=instances)
 
     return {
         "contours": contours,
+        "instances": instances,
         "mask": mask,
         "measurements": measurements,
         "stats": stats,

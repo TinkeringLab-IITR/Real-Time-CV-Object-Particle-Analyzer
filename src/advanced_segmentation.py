@@ -1,6 +1,7 @@
 import cv2
 import numpy as np
 
+from src.mask_contours import component_instance
 from skimage.measure import regionprops
 from skimage.morphology import h_maxima
 from skimage.segmentation import watershed
@@ -15,16 +16,18 @@ def contours_from_labels(labels, min_area):
         contours, _ = cv2.findContours(
             mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
         )
+        _, components = cv2.connectedComponents(mask)
         for contour in contours:
             if cv2.contourArea(contour) >= min_area:
-                yield contour + np.array([x, y], dtype=np.int32), (y, x, y1, x1)
+                instance = component_instance(contour, components, x, y)
+                yield contour + np.array([x, y], dtype=np.int32), (y, x, y1, x1), instance
 
 
-def peak_watershed(binary, min_area=50, prominence=3.0):
+def peak_watershed(binary, min_area=50, prominence=3.0, return_instances=False):
     if not np.isfinite(prominence) or prominence <= 0:
         raise ValueError("Peak prominence must be positive")
     if not np.any(binary):
-        return []
+        return ([], []) if return_instances else []
     padded = cv2.copyMakeBorder(
         binary, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0
     )
@@ -45,12 +48,15 @@ def peak_watershed(binary, min_area=50, prominence=3.0):
         markers[y + yy, x + xx] = count
         count += 1
     labels = watershed(-distance, markers, mask=padded > 0)[1:-1, 1:-1]
-    return [contour for contour, _ in contours_from_labels(labels, min_area)]
+    regions = list(contours_from_labels(labels, min_area))
+    contours = [c for c, _, _ in regions]
+    instances = [m for _, _, m in regions]
+    return (contours, instances) if return_instances else contours
 
 
 def edge_watershed(image, min_area=50, sigma=2.5, prominence=4.0,
                    quantile=0.9, boundary_support=0.7,
-                   enhance_contrast=False):
+                   enhance_contrast=False, return_instances=False):
     if not np.isfinite(sigma) or sigma <= 0:
         raise ValueError("Edge smoothing must be positive")
     if not np.isfinite(prominence) or prominence <= 0:
@@ -68,7 +74,7 @@ def edge_watershed(image, min_area=50, sigma=2.5, prominence=4.0,
     edges = cv2.Canny(blur, high * 0.4, high, L2gradient=True)
     accepted = np.zeros(gray.shape, dtype=np.uint8)
     if not np.any(edges):
-        return [], accepted
+        return ([], accepted, []) if return_instances else ([], accepted)
     padded = cv2.copyMakeBorder(
         255 - edges, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0
     )
@@ -76,14 +82,15 @@ def edge_watershed(image, min_area=50, sigma=2.5, prominence=4.0,
     maxima = h_maxima(distance, prominence) & (distance >= 3)
     count, markers = cv2.connectedComponents(maxima.astype(np.uint8))
     if count <= 1:
-        return [], accepted
+        return ([], accepted, []) if return_instances else ([], accepted)
     labels = watershed(gradient, markers)
     near_edge = cv2.dilate(
         edges, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     ) > 0
     height, width = gray.shape
     contours = []
-    for contour, (y, x, y1, x1) in contours_from_labels(labels, min_area):
+    instances = []
+    for contour, (y, x, y1, x1), instance in contours_from_labels(labels, min_area):
         rim = np.zeros((y1-y, x1-x), dtype=np.uint8)
         shifted = contour - np.array([x, y], dtype=np.int32)
         cv2.drawContours(rim, [shifted], -1, 1, 1)
@@ -99,5 +106,6 @@ def edge_watershed(image, min_area=50, sigma=2.5, prominence=4.0,
         support = np.count_nonzero((rim > 0) & near_edge[y:y1, x:x1]) / max(1, total)
         if total and support >= boundary_support:
             contours.append(contour)
+            instances.append(instance)
             cv2.drawContours(accepted, [contour], -1, 255, cv2.FILLED)
-    return contours, accepted
+    return (contours, accepted, instances) if return_instances else (contours, accepted)
