@@ -1,0 +1,28 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Local configuration
+.env
+.streamlit/secrets.toml
+
+# Results and generated data (recreate with the scripts in tests/)
+outputs/
+datasets/
+runs/
+*.log
+
+# Local weights and reference photos. Keep the generated benchmark images.
+*.pt
+/data/WhatsApp Image *.jpeg
+/data/test*.jpg
+/data/download.jpg
+/data/sample_coins.jpg
+/data/wheat_starch.jpg
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
